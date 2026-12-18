@@ -1,7 +1,137 @@
-# Brainstorm board
+<div align="center">
 
-A page that runs beside a brainstorm with Claude and shows its state: the ideas as floating balloons, how they connect,
-and what was set aside, then the decisions and the plan. The design is in `handoff/`.
+<img src="docs/app-store/icon.svg" width="128" height="128" alt="Brainstorm Board icon">
+
+# Brainstorm Board
+
+**Think out loud. Watch it take shape.**
+
+Developer Tools · Productivity · Made for Claude Code
+
+<br>
+
+```bash
+./setup.sh
+```
+<sub>↑ the GET button</sub>
+
+<br>
+
+| Ratings | Age | Category | Price | Size |
+| :---: | :---: | :---: | :---: | :---: |
+| **New**<br><sub>not yet rated</sub> | **4+**<br><sub>years old</sub> | **🧠**<br><sub>Productivity</sub> | **Free**<br><sub>forever</sub> | **392 KB**<br><sub>plus node_modules</sub> |
+
+</div>
+
+<br>
+
+## Preview
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/app-store/explore.png" alt="Explore: ideas as balloons, grouped in clusters, with the possibilities row underneath"></td>
+    <td width="50%"><img src="docs/app-store/decide.png" alt="Decide: one decision at a time, with Claude's case for and against each option"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Explore</b><br><sub>Every idea becomes a balloon. Clusters, tensions and alternatives draw themselves.</sub></td>
+    <td align="center"><b>Decide</b><br><sub>One point at a time, with the strongest case for, the hardest case against, and Claude's view.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/app-store/plan.png" alt="Plan: the plan document with citations back to the decisions"></td>
+    <td width="50%"><img src="docs/app-store/explore-dark.png" alt="Explore in dark mode"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Plan</b><br><sub>The plan writes itself while you watch, cites every decision, and is reviewed by a second agent.</sub></td>
+    <td align="center"><b>Dark mode</b><br><sub>Auto, Light or Dark. It remembers.</sub></td>
+  </tr>
+</table>
+
+## Description
+
+A brainstorm with Claude is a conversation, and conversations scroll away. Brainstorm Board sits beside it as a live
+page and keeps the picture in front of you: what has been said, how the ideas lean on each other, and what is still
+open.
+
+**Explore.** Talk freely. Every idea the conversation takes in floats up as a balloon, grouped into clusters by subject.
+Arrows show what builds on what, red dashes show tensions, and dotted lines tie research back to the ideas it
+concerns. Ideas that were mentioned but not yet adopted wait in a ranked possibilities row along the bottom.
+
+**Decide.** When you are ready, Claude turns the tensions into a numbered list of decisions. Each card carries why it
+matters, the facts behind it, every option with its strongest case for (👍), its hardest case against (⚔️) and what it
+leads to (→), Claude's own position, and what would flip it (🔄). Click an option, or type your own, and press Next.
+Claude rechecks every decision that depends on your answer, and a spinner shows which ones are still being looked at.
+
+**Plan.** Press Go to Plan and the plan document fills in section by section. Every sentence that rests on a decision
+cites it, anything unsettled is marked Proposed or Open, and a separate agent reviews it before it is done. Comment on
+any paragraph right on the page; Claude rewrites it in place.
+
+<details>
+<summary><b>more</b></summary>
+
+<br>
+
+- **Built for the left hand.** Every shortcut sits under your left hand, so your right can stay on the mouse. `D` out
+  of scope, `A` park, `X` delete, `C` pin, `E` rename, `G` merge, `F` fold, `Z` undo, `1` `2` `3` to switch phases.
+- **Research on demand.** Ask in the chat and Claude sends a research agent off in the background. When it is back,
+  the findings join the graph, checked for accuracy by a second agent.
+- **Only wakes Claude when you ask.** A tiny watcher wakes Claude only when you press a button that asks for something.
+  Ordinary edits cost no tokens.
+- **Calm layout.** A physics layout keeps clusters apart and curves every edge around the balloons in its way, the way
+  vis.js does it.
+- **One file of truth.** The whole session is one `board.json` beside the plan. Move the folder and the brainstorm
+  moves with it.
+
+</details>
+
+## What's New
+
+**Version 0.1** · December 2026
+
+- Explore, Decide and Plan, switchable with `1` `2` `3`
+- The possibilities row: the ten ideas worth adopting next, ranked, drag to reorder
+- Decision cards with clickable options and a recheck spinner for downstream decisions
+- The live plan view with citations, review marks and comments
+- Research nodes on the graph, with a separate accuracy check
+- Light and dark themes
+- `brainstorm`, a command you can run anywhere, and `./setup.sh` to install it
+
+## Ratings & Reviews
+
+<div align="center">
+
+**No ratings yet.**<br>
+<sub>Run <code>/brainstorm-interactive</code> in any Claude session and be the first.</sub>
+
+</div>
+
+## App Privacy
+
+<table>
+  <tr>
+    <td align="center" width="80">🔒</td>
+    <td><b>Data Not Collected</b><br><sub>Everything runs on <code>localhost</code>. The board lives in a <code>board.json</code> in your own
+    brainstorm folder, and your theme in <code>user-preferences.json</code> next to the server. Nothing leaves your
+    machine except what you already say to Claude.</sub></td>
+  </tr>
+</table>
+
+## Information
+
+| | |
+| --- | --- |
+| **Provider** | Alex de Mulder |
+| **Size** | 392 KB of source, plus its dependencies |
+| **Category** | Developer Tools |
+| **Compatibility** | macOS with Bun 1.2 or later and Claude Code (Linux untested) |
+| **Languages** | English |
+| **Price** | Free |
+| **In the box** | The board server, the `brainstorm` command, and the `brainstorm` and `brainstorm-interactive` Claude skills |
+
+<br>
+
+---
+
+<br>
 
 ## Setup
 

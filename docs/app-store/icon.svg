@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#d9480f"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="57" fill="url(#background)"/>
+  <rect width="256" height="256" rx="57" fill="url(#shine)"/>
+  <g fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.85">
+    <path d="M86 86 Q 120 112 128 140"/>
+    <path d="M176 92 Q 150 110 132 138"/>
+    <path d="M128 150 Q 112 180 84 186" stroke-dasharray="2 10"/>
+    <path d="M136 150 Q 160 176 180 180"/>
+  </g>
+  <g font-family="-apple-system, 'SF Pro Text', Helvetica, Arial, sans-serif">
+    <rect x="44" y="66" width="86" height="34" rx="17" fill="#ffffff"/>
+    <rect x="140" y="72" width="76" height="34" rx="17" fill="#cfe5ff"/>
+    <rect x="92" y="128" width="76" height="34" rx="17" fill="#ffffff"/>
+    <rect x="40" y="172" width="78" height="34" rx="17" fill="#ffe3cc"/>
+    <rect x="146" y="164" width="72" height="34" rx="17" fill="#cfe5ff"/>
+    <circle cx="130" cy="145" r="5" fill="#d9480f"/>
+  </g>
+</svg>
