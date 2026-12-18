@@ -1,283 +1,172 @@
+<p align="center">
+  <img src="docs/app-store/icon.svg" width="112" height="112" alt="Brainstorm board icon: five idea balloons joined by curved lines on an orange rounded square">
+</p>
+
+<h1 align="center">Brainstorm board</h1>
+
+<p align="center">
+  <b>Think out loud. Watch it take shape.</b><br>
+  Brainstorm with Claude in the chat while a live page beside it draws the ideas, turns the tensions into decisions,
+  and writes the plan as you settle them.
+</p>
+
 <div align="center">
-
-<img src="docs/app-store/icon.svg" width="128" height="128" alt="Brainstorm Board icon">
-
-# Brainstorm Board
-
-**Think out loud. Watch it take shape.**
-
-Developer Tools · Productivity · Made for Claude Code
+<table>
+  <tr>
+    <td align="center"><sub>SKILLS</sub><br><b>2</b><br><sub>for Claude Code</sub></td>
+    <td align="center"><sub>CLI</sub><br><b>Bun</b><br><sub>+ TypeScript</sub></td>
+    <td align="center"><sub>RUNTIME DEPENDENCIES</sub><br><b>2</b><br><sub>d3-force · marked</sub></td>
+    <td align="center"><sub>BOARD</sub><br><b>1 page</b><br><sub>live on localhost</sub></td>
+    <td align="center"><sub>PHASES</sub><br><b>3</b><br><sub>explore · decide · plan</sub></td>
+  </tr>
+</table>
+</div>
 
 <br>
 
-```bash
+<p align="center">
+  <img src="docs/app-store/explore.png" width="100%" alt="Explore: the ideas of a brainstorm on onboarding new engineers as balloons in five clusters (People, Progress, First contribution, Environment, Knowledge), with arrows for what builds on what, red dashes for tensions, a research node tied in by dotted lines, and a ranked possibilities row along the bottom">
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/app-store/decide.png" width="100%" alt="Decide: the decision list on the left with D3 settled, and the card for D1, Must the first PR land in week one?, with why it matters, what depends on it, a checked fact, and three options each with a case for, a case against and what it leads to; Claude's pick is marked on option B">
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/app-store/plan.png" width="100%" alt="Plan: the plan document marked as reviewed by a separate agent, with #D1 and #D3 citations, Proposed and Open marks in the text and in a table, and the decisions it rests on listed beside it">
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/app-store/explore-dark.png" width="100%" alt="The same Explore view in dark mode">
+</p>
+
+## About
+
+A brainstorm with Claude is a conversation, and conversations scroll away. After an hour nobody can say which ideas
+were taken in, which two were pulling against each other, or what was quietly dropped, and the plan at the end is
+written from a context window that has been compacted twice.
+
+The brainstorm board keeps that picture on a page beside the chat. You talk as you would anyway. Claude keeps the board
+in step through a small HTTP API, and you move things around on it with the left hand while the right stays on the
+mouse. When the exploring is done, the open tensions become a numbered list of decisions you click through, and the
+settled decisions become a plan that cites every one of them.
+
+## Highlights
+
+**Ideas become balloons only once they are taken in.** What the conversation adopts goes on the graph, grouped into
+clusters by subject. What was said but not taken in waits in the possibilities row: ten at most, ranked, drag to
+reorder. Arrows show what builds on what, red dashes show tensions, and alternatives are marked as a choice.
+
+**Every decision argued in full.** Each card carries why it matters, the facts behind it, and every option with its
+strongest case for (👍), its hardest case against (⚔️) and what it leads to (→), then Claude's position and what would
+flip it (🔄). Click an option or type your own, and press Next.
+
+**Answers ripple downstream.** Decisions name what they depend on. An answer marks every decision downstream for a
+recheck, and a spinner shows which ones Claude is still looking at.
+
+**A plan you watch being written.** Go to Plan and the document fills in section by section. Every sentence that rests
+on a decision cites it as `#D3`, anything unsettled is marked Proposed or Open, and a separate agent reviews it before
+it is done. Comment on any paragraph from the page; Claude rewrites it in place.
+
+**Research that checks itself.** Ask in the chat and Claude sends a research agent off in the background. The findings
+join the graph as a node tied to the ideas they concern, after a second agent has checked them against their sources.
+
+**Only wakes Claude when you ask.** A watcher polls the board without spending tokens and wakes Claude only when you
+press a button that asks for something, like Draft the decisions or Next. Ordinary edits on the board cost nothing.
+
+**A calm layout.** A physics layout keeps clusters apart and routes every edge around the balloons in its way, with a
+hidden control point per edge the way vis.js does it. Zoom out far enough and clusters fold into one balloon each.
+
+## How it works
+
+| Part | Runs as | Does |
+|---|---|---|
+| **You** | yourself | Talk, move balloons, click options, press Next, comment on the plan. |
+| **`brainstorm` skill** | your Claude Code session, with `/brainstorm` | The brainstorm itself: exploring, drilling down and planning, in the chat. Works without the board. |
+| **`brainstorm-interactive` skill** | your Claude Code session, with `/brainstorm-interactive` | The same brainstorm, plus starting the board and keeping it in step through the API. |
+| **Board server** | `brainstorm serve` | Owns `board.json`, applies every change atomically, pushes it to the page over server-sent events. |
+| **Watcher** | `brainstorm watch`, under Claude Code's `Monitor` | Wakes Claude only for your requests. |
+| **Research and review agents** | background subagents | Look things up, and check the research and the plan for accuracy. |
+
+The whole session lives in one `board.json` beside `plan.md` and `history.md`, in the brainstorm's folder. Move the
+folder and the brainstorm moves with it; `brainstorm serve` on that file picks it up again.
+
+## Get started
+
+### 1. Install once
+
+```sh
+cd brainstorm
 ./setup.sh
 ```
-<sub>↑ the GET button</sub>
 
-<br>
+It offers to install Bun if it is missing, runs `bun install`, links the `brainstorm` command onto your PATH, and
+symlinks both skills into `~/.claude/skills`, so every Claude Code session can use them. A skill already there under
+the same name is moved to `~/.claude/backups/brainstorm-setup/` first. `./setup.sh --instruct-only` shows what it
+would do.
 
-| Ratings | Age | Category | Price | Size |
-| :---: | :---: | :---: | :---: | :---: |
-| **New**<br><sub>not yet rated</sub> | **4+**<br><sub>years old</sub> | **🧠**<br><sub>Productivity</sub> | **Free**<br><sub>forever</sub> | **392 KB**<br><sub>plus node_modules</sub> |
+**Updating.** The skills are symlinks into this checkout, so a `git pull` updates them and the board in one go.
 
-</div>
+### 2. Start a brainstorm
 
-<br>
+Open Claude Code in any project and type:
 
-## Preview
+```text
+/brainstorm-interactive
+```
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/app-store/explore.png" alt="Explore: ideas as balloons, grouped in clusters, with the possibilities row underneath"></td>
-    <td width="50%"><img src="docs/app-store/decide.png" alt="Decide: one decision at a time, with Claude's case for and against each option"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Explore</b><br><sub>Every idea becomes a balloon. Clusters, tensions and alternatives draw themselves.</sub></td>
-    <td align="center"><b>Decide</b><br><sub>One point at a time, with the strongest case for, the hardest case against, and Claude's view.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/app-store/plan.png" alt="Plan: the plan document with citations back to the decisions"></td>
-    <td width="50%"><img src="docs/app-store/explore-dark.png" alt="Explore in dark mode"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Plan</b><br><sub>The plan writes itself while you watch, cites every decision, and is reviewed by a second agent.</sub></td>
-    <td align="center"><b>Dark mode</b><br><sub>Auto, Light or Dark. It remembers.</sub></td>
-  </tr>
-</table>
+Then say what you want to think through. Claude starts the board, tells you its address, and the balloons start
+appearing as you talk. Press `1` `2` `3` to switch between Explore, Decide and Plan.
 
-## Description
+> [!TIP]
+> Want the brainstorm without the board? `/brainstorm` runs the same session in the chat alone.
 
-A brainstorm with Claude is a conversation, and conversations scroll away. Brainstorm Board sits beside it as a live
-page and keeps the picture in front of you: what has been said, how the ideas lean on each other, and what is still
-open.
-
-**Explore.** Talk freely. Every idea the conversation takes in floats up as a balloon, grouped into clusters by subject.
-Arrows show what builds on what, red dashes show tensions, and dotted lines tie research back to the ideas it
-concerns. Ideas that were mentioned but not yet adopted wait in a ranked possibilities row along the bottom.
-
-**Decide.** When you are ready, Claude turns the tensions into a numbered list of decisions. Each card carries why it
-matters, the facts behind it, every option with its strongest case for (👍), its hardest case against (⚔️) and what it
-leads to (→), Claude's own position, and what would flip it (🔄). Click an option, or type your own, and press Next.
-Claude rechecks every decision that depends on your answer, and a spinner shows which ones are still being looked at.
-
-**Plan.** Press Go to Plan and the plan document fills in section by section. Every sentence that rests on a decision
-cites it, anything unsettled is marked Proposed or Open, and a separate agent reviews it before it is done. Comment on
-any paragraph right on the page; Claude rewrites it in place.
-
-<details>
-<summary><b>more</b></summary>
-
-<br>
-
-- **Built for the left hand.** Every shortcut sits under your left hand, so your right can stay on the mouse. `D` out
-  of scope, `A` park, `X` delete, `C` pin, `E` rename, `G` merge, `F` fold, `Z` undo, `1` `2` `3` to switch phases.
-- **Research on demand.** Ask in the chat and Claude sends a research agent off in the background. When it is back,
-  the findings join the graph, checked for accuracy by a second agent.
-- **Only wakes Claude when you ask.** A tiny watcher wakes Claude only when you press a button that asks for something.
-  Ordinary edits cost no tokens.
-- **Calm layout.** A physics layout keeps clusters apart and curves every edge around the balloons in its way, the way
-  vis.js does it.
-- **One file of truth.** The whole session is one `board.json` beside the plan. Move the folder and the brainstorm
-  moves with it.
-
-</details>
-
-## What's New
-
-**Version 0.1** · December 2026
-
-- Explore, Decide and Plan, switchable with `1` `2` `3`
-- The possibilities row: the ten ideas worth adopting next, ranked, drag to reorder
-- Decision cards with clickable options and a recheck spinner for downstream decisions
-- The live plan view with citations, review marks and comments
-- Research nodes on the graph, with a separate accuracy check
-- Light and dark themes
-- `brainstorm`, a command you can run anywhere, and `./setup.sh` to install it
-
-## Ratings & Reviews
-
-<div align="center">
-
-**No ratings yet.**<br>
-<sub>Run <code>/brainstorm-interactive</code> in any Claude session and be the first.</sub>
-
-</div>
-
-## App Privacy
+## Privacy
 
 <table>
   <tr>
-    <td align="center" width="80">🔒</td>
-    <td><b>Data Not Collected</b><br><sub>Everything runs on <code>localhost</code>. The board lives in a <code>board.json</code> in your own
-    brainstorm folder, and your theme in <code>user-preferences.json</code> next to the server. Nothing leaves your
-    machine except what you already say to Claude.</sub></td>
+    <td width="33%" valign="top"><b>Localhost only</b><br><sub>The board is served on <code>localhost</code> and sends nothing anywhere: no telemetry. Its one outside request fetches the Inter and Newsreader fonts from Google Fonts.</sub></td>
+    <td width="33%" valign="top"><b>Plain files</b><br><sub>The session is one <code>board.json</code> in the brainstorm's own folder; your theme is in <code>user-preferences.json</code> beside the server.</sub></td>
+    <td width="33%" valign="top"><b>Your own Claude</b><br><sub>Everything Claude does here runs in your own Claude Code session and its subagents.</sub></td>
   </tr>
 </table>
+
+Downloads happen only at setup: `bun install` fetches the packages, and if Bun is missing `setup.sh` offers its
+official installer.
 
 ## Information
 
-| | |
-| --- | --- |
-| **Provider** | Alex de Mulder |
-| **Size** | 392 KB of source, plus its dependencies |
-| **Category** | Developer Tools |
-| **Compatibility** | macOS with Bun 1.2 or later and Claude Code (Linux untested) |
-| **Languages** | English |
-| **Price** | Free |
-| **In the box** | The board server, the `brainstorm` command, and the `brainstorm` and `brainstorm-interactive` Claude skills |
+<table>
+  <tr>
+    <td width="190"><b>Requires</b></td>
+    <td>Bun (1.2 or newer), Claude Code; tested on macOS</td>
+  </tr>
+  <tr>
+    <td width="190"><b>Runs in</b></td>
+    <td>a browser tab beside your Claude Code session, served by <code>brainstorm serve</code></td>
+  </tr>
+  <tr>
+    <td width="190"><b>Runtime dependencies</b></td>
+    <td><code>d3-force</code> for the layout, <code>marked</code> for the plan and research</td>
+  </tr>
+  <tr>
+    <td width="190"><b>Storage</b></td>
+    <td><code>board.json</code> in the brainstorm's folder, by default <code>.claude/.evidence/brainstorms/&lt;date&gt;-&lt;topic&gt;/</code> in the project</td>
+  </tr>
+  <tr>
+    <td width="190"><b>Page</b></td>
+    <td>Explore · Decide · Plan, switched with <code>1</code> <code>2</code> <code>3</code>; every shortcut under the left hand; light, dark or auto</td>
+  </tr>
+  <tr>
+    <td width="190"><b>Status</b></td>
+    <td>prototype; the design it was built from is in <code>handoff/</code></td>
+  </tr>
+</table>
 
-<br>
+## Further reading
 
----
-
-<br>
-
-## Setup
-
-```bash
-./setup.sh
-```
-
-It checks Bun, runs `bun install` and `bun link` (which puts the `brainstorm` command on the PATH), and symlinks the two
-Claude skills in `skills/` into `~/.claude/skills`, so every Claude session can use them:
-
-- `brainstorm`: the brainstorm itself, in the chat (`/brainstorm`).
-- `brainstorm-interactive`: the same brainstorm with this board beside it (`/brainstorm-interactive`).
-
-The skills stay owned by this checkout: a `git pull` updates them. The `claude` skills repository lists both in its
-`skills.json` ignore list, so its `install.sh` leaves them alone. A skill already in `~/.claude/skills` under the same
-name is moved to `~/.claude/backups/brainstorm-setup/` first. `./setup.sh --instruct-only` shows what it would do.
-
-## Running the board
-
-```bash
-brainstorm serve sessions/my-topic.json --port 4400 --topic "Which statistics should the system collect?"
-```
-
-The board opens on <http://localhost:4400>. The state lives in one file, `board.json` in the current folder unless
-another path is given. `--port` defaults to 4400. `--topic` is used only when the file does not exist yet.
-`brainstorm help` lists the commands and names this folder.
-
-## How the two sides meet
-
-- The server owns `board.json`, the single source of truth. Every change, from the page or from Claude, goes through
-  its API, is written to the file and pushed to every open page over server-sent events. No reload.
-- Claude changes the board with plain `curl` requests.
-- Claude is not told when the owner changes the board. The owner says so in the conversation, and Claude then asks
-  what changed since the revision it last saw.
-
-## API for Claude
-
-Every change is a `POST /api/actions` with one action, a list, or `{ "actions": [...] }`. A list lands as a whole or
-not at all. Ideas, and clusters, are named by id or by their exact label (case is ignored). Requests from `curl` count
-as Claude's; the page sends `"actor": "owner"`. The answer carries the new `revision` and a one-line summary per action;
-an error answers 400 with `{ "error": "..." }`.
-
-```bash
-curl -s localhost:4400/api/actions -H 'Content-Type: application/json' -d '[
-  {"type": "addIdea", "label": "Run outcomes", "author": "owner"},
-  {"type": "addIdea", "label": "Reuse rate", "buildsOn": ["Run outcomes"]},
-  {"type": "addIdea", "label": "Baseline first", "pullsAgainst": ["Run outcomes"], "place": "arrived"}
-]'
-```
-
-What changed since revision 12, with a sentence per change and the changed items:
-
-```bash
-curl -s 'localhost:4400/api/changes?since=12'
-```
-
-The whole board: `curl -s localhost:4400/api/board`.
-
-| Action | Fields | Effect |
-| --- | --- | --- |
-| `addIdea` | `label`, `author` (`owner` or `claude`, default the caller), `place` (`board` or `arrived`), `buildsOn`, `pullsAgainst`, `cluster` | A new balloon. `arrived` puts it in the strip under the graph for the owner to pull in or dismiss |
-| `link` | `from`, `to`, `kind` (`buildsOn` default, `pullsAgainst` or `alternativeTo`) | `from` builds on `to` (drawn with an arrow); a pull is a tension; alternatives are a choice |
-| `rankPossibilities` | `ideas` | Orders the possibilities row, first on the left |
-| `describeIdea` | `idea`, `source`, `reason` | The sentence an idea came from and Claude's reason, shown in its detail area |
-| `unlink` | `from`, `to` | |
-| `move` | `idea`, `to` (`board`, `arrived`, `outOfScope`, `parked`) | Out of the graph into a holding list, or back; links are kept |
-| `pin` | `idea`, `pinned` | Marks an idea as central |
-| `rename` | `idea`, `label` | Fixes a misheard label; the id stays |
-| `merge` | `keep`, `absorb` | `absorb` disappears; its links move to `keep` |
-| `proposeCut` | `idea`, `reason` | Claude proposes a cut; the owner accepts (X) or keeps (K) |
-| `setCutObjection` | `idea`, `reason` (or `null`) | Shown if the owner cuts an idea others build on |
-| `cluster` | `label`, `ideas` | Groups ideas under a subject |
-| `foldCluster` | `cluster`, `folded` | |
-| `removeCluster` | `cluster` | Ungroups |
-| `removeIdea` | `idea` | Deletes an idea and its links outright; for mistakes only |
-| `setTopic` | `topic` | |
-
-### Deciding and planning
-
-Decisions are named `D1`, `D2`, … in the order raised and never reused; the working assumptions are one group, `A`.
-
-| Action | Fields | Effect |
-| --- | --- | --- |
-| `setPhase` | `phase` (`explore`, `decide`, `plan`) | Switches the page; the owner's tabs do the same |
-| `proposeDecisions` | `decisions`: a list of decision contents | Claude's list; deciding starts at once with the first point in focus |
-| `addDecision` | decision content | A new point, with the next number |
-| `updateDecision` | `decision`, any decision content, `state` | Fills in or changes a point |
-| `dropDecision`, `parkDecision` | `decision` | |
-| `removeDecision` | `decision` | Takes a point off the list entirely, for one that should never have been a decision |
-| `requestDecisionList` | | The owner pressed "Draft the decisions"; the page waits until Claude sends `proposeDecisions` |
-| `startDeciding` | | The owner accepts the list; proposed points become open |
-| `focusDecision` | `decision` | The point in focus on the page |
-| `answerDecision` | `decision`, `option` and/or `text` | The owner's answer: an option key, or anything typed in Other |
-| `decide` | `decision`, `outcome`, `option` | Claude records the point as settled; `outcome` is the one-line reason the plan cites |
-| `reopenDecision` | `decision` | Opens it again; settled points that depend on it are marked to check |
-| `confirmAssumptions` | `indices` | The owner confirms working assumptions by position |
-| `pullOutAssumption` | `index` | The owner pulls one out to decide on its own |
-| `commentOnPlan` | `blockIndex`, `excerpt`, `text` | The owner's comment on one part of the plan (a request: it wakes Claude) |
-| `resolvePlanComment` | `comment` | Claude handled it, and it disappears |
-| `setPlan` | `markdown`, `updatedNote` | The plan document; `#D3` cites a decision, `[Proposed]` and `[Open]` mark what is not settled |
-| `endSession` | `choice` | The owner's choice of where the result goes |
-
-Decision content: `title`, `kind` (`redLine`, `contested`, `assumptions`, `raised`), `sources` (ideas), `whyItMatters`,
-`buildsOn`, `dependsOn` (decision ids), `facts` (`text`, `source`, `verified`), `options` (`key`, `label`, `author`,
-`caseFor`, `caseAgainst`, `leadsTo`), `position`, `positionOption`, `flip`, `waitingOn` (a fact being checked),
-`claudeReply` (the answer to what the owner typed in Other), `illustration` (optional markup, usually an SVG mock-up), and for the group `A`, `assumptions` (`text`, `reason`).
-
-### Research and reviews
-
-| Action | Fields | Effect |
-| --- | --- | --- |
-| `requestResearch` | `question`, `idea` | The owner asks for research (a request: it wakes Claude through the watcher) |
-| `addResearch` | `question`, `ideas`, `decisions` | Claude starts research `R1`, `R2`, …; it shows as running |
-| `completeResearch` | `research`, `summary`, `body` (markdown), `sources` (`title`, `url`) | The findings; sending it again rewrites them in place |
-| `attachResearch` | `research`, `ideas`, `decisions` | Links research to balloons or decisions |
-| `startReview`, `completeReview` | `target` (`plan` or a research id), `verdict`, `notes` | A separate agent's check; the page shows only that it ran |
-
-`POST /api/undo` undoes the owner's last change; the page uses it for `Z`.
-
-## On the page
-
-Every shortcut sits under the left hand, so the right hand can stay on the mouse. Keys act on the balloon under the
-pointer; `` ` `` (or `?`) lists them. `D` out of scope, `A` park, `X` deletes it from the board altogether, `C` pin, `E` rename, `F` fold a cluster,
-on a cut Claude proposes, `D` accepts it and `V` keeps it, `T` on an arrival pulls it in, `R` on a list row restores it, `Z`
-undoes. Click selects, Shift-click selects a second, `G` merges the second into the first. Typing with no balloon under
-the pointer finds one. Balloons can be dragged.
-
-Drag the background or scroll to pan; pinch, or scroll with Ctrl or Cmd held, to zoom; `W` fits everything back in
-view. The holding lists sit folded in the top-right corner; click them or press `Q` to open them. The legend in the
-bottom-left corner folds away. `1` `2` `3` switch to Explore, Decide and Plan; in Decide, `Tab` types in Other.
-
-## Watching for the owner's changes
-
-The board's history marks each entry as a `change` (an edit) or a `request` (the owner pressing a button that asks
-Claude to act; today only "Draft the decisions"). `brainstorm watch [port]` polls the board every two seconds
-and prints one line per request, and nothing for edits. Run under Claude Code's `Monitor` tool, it wakes Claude only
-when asked.
-
-## Checks
-
-```bash
-bun run typecheck
-```
-
-
-## Not in this prototype
-
-Drilling into a cluster, a page-drafted decision list (the list waits for Claude), and an MCP endpoint. The undo history is kept in the
-server's memory and is lost on restart.
+- **[Reference](docs/reference.md)**: the `brainstorm` commands, the HTTP API Claude uses, the page's keys, the
+  watcher, and what is not in the prototype yet.

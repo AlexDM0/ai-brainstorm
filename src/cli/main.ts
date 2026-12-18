@@ -18,7 +18,8 @@ Usage:
   brainstorm help
       Show this help.
 
-Board code and README (the full HTTP API): ${repositoryFolder}`;
+Board code: ${repositoryFolder}
+Full HTTP API: ${repositoryFolder}/docs/reference.md`;
 
 interface ParsedArguments {
   positional: string[];

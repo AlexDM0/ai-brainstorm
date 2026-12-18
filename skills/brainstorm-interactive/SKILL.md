@@ -10,8 +10,8 @@ board, a page beside the conversation that shows the exploring as it happens. Wh
 User asked for the board by starting this skill, so brainstorm's "no diagrams or artifacts" does not cover it, and
 the board's server writing `board.json` is not Claude writing files.
 
-The board is a prototype served by the `brainstorm` command (`brainstorm help` names its folder, whose `README.md` has
-the full API). It has three phases, matching brainstorm's: Explore (the graph), Decide (the drill-down) and Plan
+The board is a prototype served by the `brainstorm` command (`brainstorm help` names its folder; `docs/reference.md`
+there has the full API). It has three phases, matching brainstorm's: Explore (the graph), Decide (the drill-down) and Plan
 (the plan document).
 
 ## Starting the board
