@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Correcting a balloon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Newsreader:opsz,wght@6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c43300}a:hover{color:#181818}
+</style>
+</helmet>
+<div style="position: relative; width: 952px; height: 268px; overflow: hidden; background: #f6f6f6; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #181818">
+<div style="position: absolute; left: 24px; top: 24px; display: grid; grid-template-columns: repeat(2, 440px); column-gap: 24px"><figure style="position: relative; margin: 0; width: 440px; height: 220px; box-sizing: border-box; background: #fefefe; border: 1px solid rgba(24, 24, 24, 0.2); border-radius: 8px"><div style="position: absolute; left: 50%; top: 70px; transform: translate(-50%, -50%); height: 36px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 999px; border: 2px solid #181818; background: #FFC894; font: 600 13.5px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #6E3900">Lesson hit rate<span style="display: inline-block; width: 1px; height: 15px; background: #181818"></span><kbd style="min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; border: 1px solid rgba(24, 24, 24, 0.2); background: #fefefe; font: 500 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(24, 24, 24, 0.72)">Enter</kbd></div>
+<p style="position: absolute; left: 0; right: 0; top: 104px; margin: 0; text-align: center; font: 400 12px/16px Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: rgba(24, 24, 24, 0.68)">Was: <span style="text-decoration: line-through">Listen hit rate</span></p>
+<div style="position: absolute; left: 50%; top: 134px; transform: translateX(-50%); display: flex; gap: 4px"><kbd style="min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; border: 1px solid rgba(24, 24, 24, 0.2); background: #fefefe; font: 500 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(24, 24, 24, 0.72)">E</kbd><span style="font: 400 12px/18px Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: rgba(24, 24, 24, 0.68)">rename</span></div><figcaption style="position: absolute; left: 14px; bottom: 12px; font: 500 12px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: rgba(24, 24, 24, 0.72)">A misheard label, renamed</figcaption></figure><figure style="position: relative; margin: 0; width: 440px; height: 220px; box-sizing: border-box; background: #fefefe; border: 1px solid rgba(24, 24, 24, 0.2); border-radius: 8px"><svg aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="M150 70 C 200 70, 210 110, 220 110 M290 70 C 240 70, 230 110, 220 110" stroke="#181818" stroke-width="1.4" fill="none" stroke-dasharray="4 4"/></svg>
+<button type="button" data-balloon style="position: absolute; left: 120px; top: 56px; transform: translate(-50%, -50%); height: 36px; padding: 0 15px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 2px solid #181818; background: #BCDCFF; box-shadow: none; font: 500 13.5px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #153F73; text-decoration: none; white-space: nowrap; cursor: pointer; z-index: 2">Run outcomes</button><button type="button" data-balloon style="position: absolute; left: 320px; top: 56px; transform: translate(-50%, -50%); height: 32px; padding: 0 13px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 2px solid #181818; background: #FFC894; box-shadow: none; font: 500 13px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #6E3900; text-decoration: none; white-space: nowrap; cursor: pointer; z-index: 2">Outcome per run</button>
+<div style="position: absolute; left: 50%; top: 120px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center"><button type="button" aria-pressed="false" style="display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 6px; font: 500 13px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; white-space: nowrap; cursor: pointer; height: 30px; padding: 0 11px; font-size: 12.5px; color: #181818; background: #fefefe; border: 1px solid rgba(24, 24, 24, 0.2); "><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>Merge into Run outcomes<kbd style="min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; border: 1px solid rgba(24, 24, 24, 0.2); background: #fefefe; font: 500 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(24, 24, 24, 0.72)">M</kbd></button></div><figcaption style="position: absolute; left: 14px; bottom: 12px; font: 500 12px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: rgba(24, 24, 24, 0.72)">Two balloons that mean the same, merged</figcaption></figure></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":952,"height":268}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,528 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-18T12:00:00Z"
+ },
+ "title": "Brainstorm board: the three phases",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "ExploreEmpty.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Empty start"
+  },
+  "Main.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Explore"
+  },
+  "ExploreArrivals.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 420,
+   "title": "Arriving ideas"
+  },
+  "ExploreKeys.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1488,
+   "h": 412,
+   "title": "Acting on a balloon"
+  },
+  "ExploreCutDependents.dc.html": {
+   "x": 6128,
+   "y": 0,
+   "w": 1056,
+   "h": 830,
+   "title": "Cutting what others build on"
+  },
+  "ExploreClaudeCut.dc.html": {
+   "x": 7264,
+   "y": 0,
+   "w": 440,
+   "h": 290,
+   "title": "Claude proposes a cut"
+  },
+  "ExploreRestore.dc.html": {
+   "x": 7784,
+   "y": 0,
+   "w": 1440,
+   "h": 560,
+   "title": "Restoring from a list"
+  },
+  "ExploreClusters.dc.html": {
+   "x": 9304,
+   "y": 0,
+   "w": 1416,
+   "h": 388,
+   "title": "Clusters"
+  },
+  "ExploreFind.dc.html": {
+   "x": 10800,
+   "y": 0,
+   "w": 720,
+   "h": 520,
+   "title": "Finding by typing"
+  },
+  "ExploreCorrect.dc.html": {
+   "x": 11600,
+   "y": 0,
+   "w": 952,
+   "h": 268,
+   "title": "Correcting a balloon"
+  },
+  "ExploreKeysHelp.dc.html": {
+   "x": 12632,
+   "y": 0,
+   "w": 720,
+   "h": 520,
+   "title": "Keyboard help"
+  },
+  "ExploreToDecide.dc.html": {
+   "x": 13432,
+   "y": 0,
+   "w": 1440,
+   "h": 722,
+   "title": "Moving to Decide"
+  },
+  "Decide.dc.html": {
+   "x": 0,
+   "y": 1680,
+   "w": 1440,
+   "h": 1088,
+   "title": "Decide: the decision in focus"
+  },
+  "DecideWrongQuestion.dc.html": {
+   "x": 1520,
+   "y": 1680,
+   "w": 1232,
+   "h": 520,
+   "title": "The question is wrong"
+  },
+  "DecideOwnOption.dc.html": {
+   "x": 2832,
+   "y": 1680,
+   "w": 1440,
+   "h": 900,
+   "title": "An own option"
+  },
+  "DecideAnswer.dc.html": {
+   "x": 4352,
+   "y": 1680,
+   "w": 1440,
+   "h": 1088,
+   "title": "Decide: an own answer"
+  },
+  "DecideAfter.dc.html": {
+   "x": 5872,
+   "y": 1680,
+   "w": 1440,
+   "h": 924,
+   "title": "Decide: after the answer"
+  },
+  "DecideWaiting.dc.html": {
+   "x": 7392,
+   "y": 1680,
+   "w": 1440,
+   "h": 1100,
+   "title": "Waiting on a fact"
+  },
+  "DecideFactArrived.dc.html": {
+   "x": 8912,
+   "y": 1680,
+   "w": 720,
+   "h": 240,
+   "title": "The fact arrives"
+  },
+  "DecideAssumptions.dc.html": {
+   "x": 9712,
+   "y": 1680,
+   "w": 1000,
+   "h": 470,
+   "title": "Assumptions in one pass"
+  },
+  "DecideNewIdea.dc.html": {
+   "x": 10792,
+   "y": 1680,
+   "w": 452,
+   "h": 452,
+   "title": "A new idea while deciding"
+  },
+  "DecideParked.dc.html": {
+   "x": 11324,
+   "y": 1680,
+   "w": 744,
+   "h": 610,
+   "title": "A parked decision"
+  },
+  "DecideReopen.dc.html": {
+   "x": 12148,
+   "y": 1680,
+   "w": 1000,
+   "h": 640,
+   "title": "Reopening a decision"
+  },
+  "DecideDone.dc.html": {
+   "x": 13228,
+   "y": 1680,
+   "w": 1440,
+   "h": 640,
+   "title": "All decisions handled"
+  },
+  "Plan.dc.html": {
+   "x": 0,
+   "y": 3560,
+   "w": 1440,
+   "h": 1496,
+   "title": "Plan"
+  },
+  "PlanCitation.dc.html": {
+   "x": 1520,
+   "y": 3560,
+   "w": 964,
+   "h": 384,
+   "title": "Reading a decision"
+  },
+  "PlanGaps.dc.html": {
+   "x": 2564,
+   "y": 3560,
+   "w": 964,
+   "h": 350,
+   "title": "A plan with gaps"
+  },
+  "PlanUpdated.dc.html": {
+   "x": 3608,
+   "y": 3560,
+   "w": 964,
+   "h": 280,
+   "title": "After a late change"
+  },
+  "PlanEnd.dc.html": {
+   "x": 4652,
+   "y": 3560,
+   "w": 608,
+   "h": 400,
+   "title": "Ending the session"
+  },
+  "Convergence.dc.html": {
+   "x": 5340,
+   "y": 3560,
+   "w": 1440,
+   "h": 280,
+   "title": "The session converging"
+  }
+ },
+ "order": [
+  "ExploreEmpty.dc.html",
+  "Main.dc.html",
+  "ExploreArrivals.dc.html",
+  "ExploreKeys.dc.html",
+  "ExploreCutDependents.dc.html",
+  "ExploreClaudeCut.dc.html",
+  "ExploreRestore.dc.html",
+  "ExploreClusters.dc.html",
+  "ExploreFind.dc.html",
+  "ExploreCorrect.dc.html",
+  "ExploreKeysHelp.dc.html",
+  "ExploreToDecide.dc.html",
+  "Decide.dc.html",
+  "DecideWrongQuestion.dc.html",
+  "DecideOwnOption.dc.html",
+  "DecideAnswer.dc.html",
+  "DecideAfter.dc.html",
+  "DecideWaiting.dc.html",
+  "DecideFactArrived.dc.html",
+  "DecideAssumptions.dc.html",
+  "DecideNewIdea.dc.html",
+  "DecideParked.dc.html",
+  "DecideReopen.dc.html",
+  "DecideDone.dc.html",
+  "Plan.dc.html",
+  "PlanCitation.dc.html",
+  "PlanGaps.dc.html",
+  "PlanUpdated.dc.html",
+  "PlanEnd.dc.html",
+  "Convergence.dc.html"
+ ],
+ "notes": {
+  "row-explore": {
+   "x": 0,
+   "y": -260,
+   "text": "Explore",
+   "kind": "title1",
+   "maxW": 2400
+  },
+  "caption-exploreempty": {
+   "x": 0,
+   "y": 940,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Empty start: the topic, an empty board and empty holding lists."
+  },
+  "caption-main": {
+   "x": 1520,
+   "y": 940,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Explore. Blue = the user’s idea, orange = Claude’s, red dashed = pulls against. Bigger = more ideas build on it. Pin = marked central by hand. Orange dashes = Claude proposes to cut. Rework loops is hovered, with its keys."
+  },
+  "caption-explorearrivals": {
+   "x": 3040,
+   "y": 460,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Arriving ideas: Escalation rate pulled into the board (Enter), Plan drift sent to out of scope (O), with undo."
+  },
+  "caption-explorekeys": {
+   "x": 4560,
+   "y": 452,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "One balloon, four keys: it leaves a dashed place behind, its row lands in the list with the count up, and a toast offers undo for a few seconds. Pinning keeps it on the board, drawn larger."
+  },
+  "caption-explorecutdependents": {
+   "x": 6128,
+   "y": 870,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Cutting a balloon others build on: what hangs from it is dashed, the notice names it, and Claude objects in its own colour."
+  },
+  "caption-exploreclaudecut": {
+   "x": 7264,
+   "y": 330,
+   "w": 440,
+   "size": "m",
+   "fill": "gray",
+   "text": "A cut Claude proposes, hovered: its reason and keep or cut."
+  },
+  "caption-explorerestore": {
+   "x": 7784,
+   "y": 600,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Restoring: hovering a row shows where it sat and what it touched; R puts it back."
+  },
+  "caption-exploreclusters": {
+   "x": 9304,
+   "y": 428,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "A cluster folded into one balloon (F), open with its outline, and drilled into: it fills the board, outside ideas fade to names, Esc goes back."
+  },
+  "caption-explorefind": {
+   "x": 10800,
+   "y": 560,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Typing jumps: a few letters, the match focused, the rest quiet. Enter keeps the focus, Esc clears."
+  },
+  "caption-explorecorrect": {
+   "x": 11600,
+   "y": 308,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Added: dictation mishears, and ideas repeat. Rename in place (E); select two and merge (M), keeping both authors’ links."
+  },
+  "caption-explorekeyshelp": {
+   "x": 12632,
+   "y": 560,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "The ? panel: the one place the keys are written out."
+  },
+  "caption-exploretodecide": {
+   "x": 13432,
+   "y": 762,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Moving to Decide: Claude turns red lines and contested ideas into questions, and the unconfirmed ground into one group. Hovering a row lights its source on the board."
+  },
+  "row-decide": {
+   "x": 0,
+   "y": 1420,
+   "text": "Decide",
+   "kind": "title1",
+   "maxW": 2400
+  },
+  "caption-decide": {
+   "x": 0,
+   "y": 2808,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "D2 fully informed: why, what it rests on and what rests on it, checked facts with sources, both options with where they lead, Claude’s position, the answer. The count is decided and dropped over all raised."
+  },
+  "caption-decidewrongquestion": {
+   "x": 1520,
+   "y": 2240,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "The question is wrong, typed in Other: Claude proposes a split (or a rewording), and the list takes D2a and D2b."
+  },
+  "caption-decideownoption": {
+   "x": 2832,
+   "y": 2620,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Neither A nor B: an answer typed in Other becomes option C in the user’s colour, argued like the others, and Claude’s position moves."
+  },
+  "caption-decideanswer": {
+   "x": 4352,
+   "y": 2808,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "An amendment typed in Other (“A, but …”), and Claude’s reply: where it agrees, what it still disputes, what the answer changes."
+  },
+  "caption-decideafter": {
+   "x": 5872,
+   "y": 2644,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Settling D2 reshapes the list: D3 reworded, D4 dropped, D6 raised; 4 / 7. The red line resolves and Baseline first settles."
+  },
+  "caption-decidewaiting": {
+   "x": 7392,
+   "y": 2820,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Waiting on a fact, asked for in Other: the fact being checked, the options that rest on it, and a way to D6 meanwhile."
+  },
+  "caption-decidefactarrived": {
+   "x": 8912,
+   "y": 1960,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "The fact arrives: the row resolves and Claude says what it changed."
+  },
+  "caption-decideassumptions": {
+   "x": 9712,
+   "y": 2190,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "The working assumptions, confirmed in one pass; one pulled out joins D5, the decision it belongs to."
+  },
+  "caption-decidenewidea": {
+   "x": 10792,
+   "y": 2172,
+   "w": 452,
+   "size": "m",
+   "fill": "gray",
+   "text": "A new idea mid-decision lands on the board and in Arrived; D3 stays open. Explore it, then the phase control brings you back to D3."
+  },
+  "caption-decideparked": {
+   "x": 11324,
+   "y": 2330,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Parking, typed in Other: the decision keeps its place with the pause mark and is not counted; the plan carries it as an open point."
+  },
+  "caption-decidereopen": {
+   "x": 12148,
+   "y": 2360,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Reopening D1: it asks again, what rested on it is marked to check, and the count goes back from 5 / 7 to 4 / 7."
+  },
+  "caption-decidedone": {
+   "x": 13228,
+   "y": 2360,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Every point handled: what is still Proposed or Parked is named, and the step to Plan."
+  },
+  "row-plan": {
+   "x": 0,
+   "y": 3300,
+   "text": "Plan",
+   "kind": "title1",
+   "maxW": 2400
+  },
+  "caption-plan": {
+   "x": 0,
+   "y": 5096,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "The plan: the finished design document a builder starts from. Each #n cites the numbered decision on the right; only what is not decided carries a mark."
+  },
+  "caption-plancitation": {
+   "x": 1520,
+   "y": 3984,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "A citation opened: the decision, its reason, and the way back to Decide."
+  },
+  "caption-plangaps": {
+   "x": 2564,
+   "y": 3950,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Gaps read as gaps: a Proposed point marked inside the sentence it qualifies, an Open one in the table."
+  },
+  "caption-planupdated": {
+   "x": 3608,
+   "y": 3880,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "After a late change (D1 reopened), the document is rewritten in place. Only a quiet updated line, with its history kept elsewhere."
+  },
+  "caption-planend": {
+   "x": 4652,
+   "y": 4000,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "Ending: where the result goes."
+  },
+  "caption-convergence": {
+   "x": 5340,
+   "y": 3880,
+   "w": 560,
+   "size": "m",
+   "fill": "gray",
+   "text": "The same board at three moments of one session: wide, pruned to one red line, settled."
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Forge",
+   "namespace": "forge",
+   "artifact": "https://claude.ai/artifact/PBwqaRuYRJ9APrHjX6bPLc",
+   "version": null,
+   "copiedAt": "2026-12-18T12:00:00Z"
+  }
+ ]
+}

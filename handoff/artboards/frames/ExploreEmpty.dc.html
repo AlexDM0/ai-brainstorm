@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty start</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Newsreader:opsz,wght@6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c43300}a:hover{color:#181818}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; overflow: hidden; background: #f6f6f6; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #181818">
+<header style="position: absolute; left: 0; top: 0; width: 1440px; height: 56px; box-sizing: border-box; padding: 0 24px; display: flex; align-items: center; gap: 20px; background: #fefefe; border-bottom: 1px solid rgba(24, 24, 24, 0.11)">
+<h1 style="margin: 0; flex: 1; min-width: 0; font: 500 21px/26px Newsreader, Georgia, serif; color: #181818">Which statistics should the system collect to learn from its own runs?</h1>
+
+<nav aria-label="Phase" style="display: flex; gap: 2px; padding: 2px; border-radius: 6px; background: rgba(24, 24, 24, 0.05)"><button type="button" aria-pressed="true" style="height: 26px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; font: 600 12px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #181818; background: #fefefe; border: 1px solid #fa5f01; box-shadow: inset 0 0 0 1px #fa5f01; cursor: pointer">Explore</button><button type="button" aria-pressed="false" style="height: 26px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; font: 500 12px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: rgba(24, 24, 24, 0.72); background: transparent; border: 1px solid transparent; box-shadow: none; cursor: pointer">Decide</button><button type="button" aria-pressed="false" style="height: 26px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; font: 500 12px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: rgba(24, 24, 24, 0.72); background: transparent; border: 1px solid transparent; box-shadow: none; cursor: pointer">Plan</button></nav>
+<button type="button" aria-label="Keyboard shortcuts" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 6px; border: 1px solid rgba(24, 24, 24, 0.11); background: transparent; color: #181818; cursor: pointer"><span style="font: 600 14px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif">?</span></button>
+</header>
+<main aria-label="Idea graph" style="position: absolute; left: 24px; top: 72px; width: 1032px; height: 804px; overflow: hidden; box-sizing: border-box; background: #fefefe; border: 1px solid rgba(24, 24, 24, 0.2); border-radius: 8px; "><div style="position: absolute; inset: 0"><p style="position: absolute; left: 0; right: 0; top: 330px; margin: 0; text-align: center; font: 400 13.5px/20px Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: rgba(24, 24, 24, 0.68)">Ideas land here as they are said.</p></div></main>
+<aside aria-label="Holding lists" style="position: absolute; left: 1080px; top: 72px; width: 336px; padding: 10px 8px; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; background: #fefefe; border: 1px solid rgba(24, 24, 24, 0.2); border-radius: 8px; "><section aria-label="Out of scope">
+<h2 style="display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; height: 32px; margin: 0; padding: 0 8px; font: 600 13px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #181818"><span style="display: flex; justify-content: center; color: rgba(24, 24, 24, 0.72)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="m6 9 6 6 6-6"/></svg></span><span>Out of scope</span><span style="display: flex; align-items: center; gap: 6px"><span style="font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(24, 24, 24, 0.68); font-variant-numeric: tabular-nums">0</span></span></h2>
+<ul style="list-style: none; margin: 0; padding: 0"></ul>
+</section>
+<section aria-label="Parked">
+<h2 style="display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; height: 32px; margin: 0; padding: 0 8px; font: 600 13px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #181818"><span style="display: flex; justify-content: center; color: rgba(24, 24, 24, 0.72)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="m6 9 6 6 6-6"/></svg></span><span>Parked</span><span style="display: flex; align-items: center; gap: 6px"><span style="font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(24, 24, 24, 0.68); font-variant-numeric: tabular-nums">0</span></span></h2>
+<ul style="list-style: none; margin: 0; padding: 0"></ul>
+</section>
+<section aria-label="Settled">
+<h2 style="display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; height: 32px; margin: 0; padding: 0 8px; font: 600 13px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif; color: #181818"><span style="display: flex; justify-content: center; color: rgba(24, 24, 24, 0.72)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="m6 9 6 6 6-6"/></svg></span><span>Settled</span><span style="display: flex; align-items: center; gap: 6px"><span style="font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(24, 24, 24, 0.68); font-variant-numeric: tabular-nums">0</span></span></h2>
+<ul style="list-style: none; margin: 0; padding: 0"></ul>
+</section></aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

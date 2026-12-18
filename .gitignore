@@ -1,0 +1,6 @@
+node_modules/
+board.json
+board.json.tmp
+.claude/.evidence/
+user-preferences.json
+user-preferences.json.tmp

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brainstorm board</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap"
+    />
+    <link rel="stylesheet" href="./tokens.css" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <header class="top-bar">
+      <h1 class="topic" id="topic"></h1>
+      <span class="connection" id="connection" hidden>Reconnecting…</span>
+      <nav class="phase-control" aria-label="Phase">
+        <button type="button" class="phase" data-phase="explore"><kbd>1</kbd>Explore</button>
+        <button type="button" class="phase" data-phase="decide"><kbd>2</kbd>Decide</button>
+        <button type="button" class="phase" data-phase="plan"><kbd>3</kbd>Plan</button>
+      </nav>
+      <span id="theme-slot"></span>
+      <button type="button" class="help-button" id="help-button" aria-label="Keys">?</button>
+    </header>
+    <main class="layout">
+      <section class="decide-view" id="decide-view" aria-label="Decide" hidden></section>
+      <section class="plan-view" id="plan-view" aria-label="Plan" hidden></section>
+      <section class="graph-card" id="graph-card" aria-label="Ideas">
+        <div class="graph-area" id="graph-area">
+          <p class="empty-state" id="empty-state" hidden>Ideas land here as they are said.</p>
+          <div class="overlay-layer" id="overlay-layer"></div>
+        </div>
+        <section class="arrival-strip" id="arrival-strip" aria-label="Arrived" hidden></section>
+        <div class="graph-corner" id="graph-corner">
+          <aside class="holding-panel" id="holding-panel" aria-label="Holding lists"></aside>
+        </div>
+      </section>
+    </main>
+    <div class="toast-stack" id="toast-stack"></div>
+    <div class="help-panel" id="help-panel" role="dialog" aria-label="Keys" hidden></div>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "brainstorm-board",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/server/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix"
+  },
+  "dependencies": {
+    "d3-force": "^3.0.1",
+    "marked": "^18.4.2"
+  },
+  "devDependencies": {
+    "@reliquary/agentic-lint": "^0.1.0",
+    "@types/bun": "^1.4.5",
+    "@types/d3-force": "^3.0.10",
+    "oxlint": "1.98.0",
+    "typescript": "^7.1.2"
+  }
+}
