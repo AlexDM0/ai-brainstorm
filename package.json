@@ -2,6 +2,9 @@
   "name": "brainstorm-board",
   "private": true,
   "type": "module",
+  "bin": {
+    "brainstorm": "src/cli/main.ts"
+  },
   "scripts": {
     "start": "bun run src/server/main.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",

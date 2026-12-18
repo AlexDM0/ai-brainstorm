@@ -1,19 +1,33 @@
 # Brainstorm board
 
 A page that runs beside a brainstorm with Claude and shows its state: the ideas as floating balloons, how they connect,
-and what was set aside. This is the first prototype, the Explore phase only. The design is in `handoff/`.
+and what was set aside, then the decisions and the plan. The design is in `handoff/`.
+
+## Setup
 
 ```bash
-bun install
+./setup.sh
 ```
+
+It checks Bun, runs `bun install` and `bun link` (which puts the `brainstorm` command on the PATH), and symlinks the two
+Claude skills in `skills/` into `~/.claude/skills`, so every Claude session can use them:
+
+- `brainstorm`: the brainstorm itself, in the chat (`/brainstorm`).
+- `brainstorm-interactive`: the same brainstorm with this board beside it (`/brainstorm-interactive`).
+
+The skills stay owned by this checkout: a `git pull` updates them. The `claude` skills repository lists both in its
+`skills.json` ignore list, so its `install.sh` leaves them alone. A skill already in `~/.claude/skills` under the same
+name is moved to `~/.claude/backups/brainstorm-setup/` first. `./setup.sh --instruct-only` shows what it would do.
+
+## Running the board
 
 ```bash
-TOPIC="Which statistics should the system collect?" bun run start
+brainstorm serve sessions/my-topic.json --port 4400 --topic "Which statistics should the system collect?"
 ```
 
-The board opens on <http://localhost:4400>. The state lives in one file, `board.json` in the current folder; pass
-another path as the first argument (`bun run start sessions/my-topic.json`) or set `BOARD_FILE`. `PORT` changes the
-port. `TOPIC` is used only when the file does not exist yet.
+The board opens on <http://localhost:4400>. The state lives in one file, `board.json` in the current folder unless
+another path is given. `--port` defaults to 4400. `--topic` is used only when the file does not exist yet.
+`brainstorm help` lists the commands and names this folder.
 
 ## How the two sides meet
 
@@ -122,7 +136,7 @@ bottom-left corner folds away. `1` `2` `3` switch to Explore, Decide and Plan; i
 ## Watching for the owner's changes
 
 The board's history marks each entry as a `change` (an edit) or a `request` (the owner pressing a button that asks
-Claude to act; today only "Draft the decisions"). `bun scripts/watchBoard.ts [port]` polls the board every two seconds
+Claude to act; today only "Draft the decisions"). `brainstorm watch [port]` polls the board every two seconds
 and prints one line per request, and nothing for edits. Run under Claude Code's `Monitor` tool, it wakes Claude only
 when asked.
 
