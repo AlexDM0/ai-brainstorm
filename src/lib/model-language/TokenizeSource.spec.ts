@@ -14,11 +14,12 @@ describe('tokenizeSource', () => {
     'enum Color { Red,\n  Green, Blue, White = "w", Black = -1\n}',
     'enum Color {\n  type, Green, Blue\n  Pink, White, Black\n}',
     'interface Run {} enum Color {\n  Red, Green, Blue = 1 << 2\n}',
+    'enum Color {\n  Red, Green, Blue = Other.Red\n  Pink, White, Mixed = (Pink | White) + 1\n}',
   ])('reads the entries in %j', (source) => {
     expect(linesSaidIn(source)).toEqual([]);
   });
 
-  test.each(['a color has a name', 'Red, green and blue', 'Red, Green, Blue are the main ones', 'red, green, blue.', 'Red Green Blue', 'Red, green, blue = the primary colors'])('takes %j for a sentence in an enum', (sentence) => {
+  test.each(['a color has a name', 'Red, green and blue', 'Red, Green, Blue are the main ones', 'red, green, blue.', 'Red Green Blue', 'Red, green, blue = the primary colors', 'Red, green, blue = primary.', 'Red, green, blue = 3 colors', "Red, green, blue = don't mix"])('takes %j for a sentence in an enum', (sentence) => {
     expect(linesSaidIn(`enum Color {\n  ${sentence}\n}`)).toEqual([1]);
   });
 

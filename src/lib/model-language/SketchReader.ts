@@ -13,6 +13,7 @@ const MAXIMUM_NESTED_TYPES = 100;
 const NOT_READ = new Set(['space', 'comment', 'said']);
 const TYPE_ENDS = new Set(['}', '|', '&', ',', ';', ')', ']', '>', '=', ':']);
 const FIELD_ENDS = new Set(['}', ',', ';']);
+const ENTRY_STARTS_AFTER = new Set(['{', ',', ';', ')']);
 
 /** Reads the tokens of a sketch once, from top to bottom: gives each its final kind and collects what it comes across. */
 export class SketchReader {
@@ -134,10 +135,11 @@ export class SketchReader {
     let field: Field | null = null;
 
     while (this.peek() && !this.isAt('}') && !this.isAtDeclaration()) {
-      const isValue = this.tokens[this.position - 1]?.text === '=';
+      const previous = this.tokens[this.position - 1];
+      const isInValue = previous?.kind === 'punctuation' && !ENTRY_STARTS_AFTER.has(previous.text);
       const entry = this.take();
 
-      if (entry?.kind === 'word' && !isValue) {
+      if (entry && !isInValue && (entry.kind === 'word' || (entry.kind === 'literal' && /^["']/.test(entry.text)))) {
         entry.kind = 'key';
         model.fieldCount += 1;
         field = this.addField(entry, { path: model.name, model, modelName: model.name });

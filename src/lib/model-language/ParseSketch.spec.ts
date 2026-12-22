@@ -49,6 +49,13 @@ describe('parseSketch', () => {
     expect(lines.map((tokens) => tokens.some(({ kind }) => kind === 'said'))).toEqual([false, false, true, false]);
   });
 
+  test('takes the value of an entry for no entry, and a quoted name for one', () => {
+    const { models, fields } = parseSketch('enum Access {\n  Read = 1, Write = Other.Write\n  Both = Read | Write,\n  "read-only", All = (Read |\n    Write)\n  None\n}');
+
+    expect(models).toMatchObject([{ name: 'Access', fieldCount: 6 }]);
+    expect(fields.map(({ line, start, endLine, end }) => [line, start, endLine, end])).toEqual([[1, 2, 1, 10], [1, 12, 1, 31], [2, 2, 2, 21], [3, 2, 3, 13], [3, 15, 4, 10], [5, 2, 5, 6]]);
+  });
+
   test.each<[string, string[]]>([
     ['', []],
     ['interface datamodel {\n  key: "value"\n}', []],

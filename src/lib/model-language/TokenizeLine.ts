@@ -7,8 +7,8 @@ const TOKEN_PATTERN =
 const THREE_WORDS_IN_A_ROW = /^\p{L}[\p{L}\p{M}\p{N}_'’-]*(?:[,.]?\s+[\p{L}\p{M}\p{N}_'’-]+){2}/u;
 const TOKEN_KINDS: readonly TokenKind[] = ['space', 'comment', 'literal', 'unclosed', 'word', 'punctuation'];
 
-/** An entry as the kinds of its tokens, with punctuation as itself: `Blue = 1 << 2` is `word = literal < < literal`. */
-const ENTRY = /^(?:word|literal)(?: =(?: word|(?: (?!word$|word )\S+)+))?$/;
+/** An entry as the kinds of its tokens, with punctuation as itself: `Blue = 1 << 2` is `word = literal < < literal`. Only a sentence has two words in a row, or a full stop. */
+const ENTRY = /^(?:word|literal)(?: =(?: (?!(?:word|literal) word\b|word unclosed)\S+)+(?<! \.))?$/;
 
 /** The texts of the tokens always join up to the line again. A dictated sentence is one `said` token. */
 export function tokenizeLine(lineText: string, line: number, isInEnum = false): Token[] {
