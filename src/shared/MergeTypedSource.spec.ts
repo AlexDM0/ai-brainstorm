@@ -16,7 +16,13 @@ test('keeps what both sides added where User deleted the lines around it', () =>
 });
 
 test('keeps both when they differ in nothing but an empty line of an empty sketch', () => {
-  expect(mergeTypedSource('', '\ntype Claude = 1', 'type User = 1')).toBe('type User = 1\n\ntype Claude = 1');
+  expect(mergeTypedSource('', '\ntype Claude = 1', 'type User = 1')).toBe('\ntype Claude = 1\n\ntype User = 1');
+});
+
+test('sees no clash in blank lines that only the order of two new models changes', () => {
+  const base = 'type A = 1\ntype B = 1';
+
+  expect(mergeUnlessClash(base, 'type A = 1\ntype Claude = 1\ntype B = 1', 'type A = 1\n\ntype User = 1\ntype B = 1')).toBe('type A = 1\ntype Claude = 1\n\ntype User = 1\ntype B = 1');
 });
 
 test('puts what others added first where both only add', () => {

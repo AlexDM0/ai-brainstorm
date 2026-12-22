@@ -185,6 +185,51 @@ describe('mergeSources', () => {
     });
   });
 
+  describe('a line that one side moved', () => {
+    const modelWith = (...fields: string[]) => ['interface Run {', ...fields.map((field) => `  ${field}`), '}'].join('\n');
+    const base = modelWith('id: string', 'key: string', 'text: string', 'at: string');
+
+    test('stays where mine has it when mine changed the line that it replaces', () => {
+      const mine = modelWith('id: string', 'key: string', 'text: number', 'at: string');
+
+      expect(mergeSources(base, mine, modelWith('key: string', 'id: string', 'at: string'))).toBe(mine);
+    });
+
+    test('is there once when mine added a line between those that moved', () => {
+      const [longBase, mine] = [[], ['user: string']].map((added) => modelWith('id: string', ...added, 'key: string', 'text: string', 'at: string', 'size: string'));
+
+      expect(mergeSources(longBase ?? '', mine ?? '', modelWith('text: string', 'at: string', 'size: string', 'id: string', 'key: string'))).toBe(mine ?? '');
+    });
+
+    test('is there once when mine changed it or moved it too, and what they added beside it stays', () => {
+      const theirs = modelWith('key: string', 'text: string', 'at: string', 'id: string', 'user: string');
+
+      expect(mergeSources(base, base.replace('id: string', 'id: number'), theirs)).toBe(modelWith('id: number', 'key: string', 'text: string', 'at: string', 'user: string'));
+      expect(mergeSources(base, modelWith('key: string', 'text: string', 'id: string', 'at: string'), theirs)).toBe(modelWith('key: string', 'text: string', 'id: string', 'at: string', 'user: string'));
+    });
+
+    test('stays at its new place when mine deleted it', () => {
+      const theirs = modelWith('key: string', 'text: string', 'at: string', 'id: string');
+
+      expect(mergeSources(base, modelWith('key: string', 'text: string', 'at: string'), theirs)).toBe(theirs);
+    });
+
+    test('goes along with the model that it is the comment of when mine typed a blank line above it', () => {
+      const [run, stage] = BASE.split('\n\n');
+      const stageWithComment = `// about Stage\n${stage}`;
+      const theirs = `${stageWithComment}\n\n${run}`;
+
+      expect(mergeSources(`${run}\n\n${stageWithComment}`, `${run}\n\n\n${stageWithComment}`, theirs).trimEnd()).toBe(theirs);
+    });
+  });
+
+  test('puts one blank line between two models that it puts side by side, and keeps those that a side typed', () => {
+    const typed = BASE.replace('\n\n', '\n\n\n\n');
+
+    expect(mergeSources('type A = 1', 'type A = 1\n\ntype B = 1', 'type A = 1\ntype C = 1')).toBe('type A = 1\n\ntype B = 1\n\ntype C = 1');
+    expect(mergeSources(BASE, typed, BASE.replace('minutes: number', 'minutes: bigint'))).toBe(typed.replace('minutes: number', 'minutes: bigint'));
+  });
+
   test('takes a model whole from mine when their edits do not fit in it any more', () => {
     const block = 'type Stage = {\n  id: string\n}';
     const withUser = 'type Stage = {\n  id: string\n  user: string\n}';

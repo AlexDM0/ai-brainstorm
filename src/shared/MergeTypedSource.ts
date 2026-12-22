@@ -25,8 +25,11 @@ export function sourceOnPage(base: string, others: string, typed: string): strin
   return mergeTypedSource(base, others, typed) ?? mergeSources(base, typed, others);
 }
 
+/** Blank lines do not count: how many stand between two models depends on the order of the models. */
 function holdSameLines(first: string, second: string): boolean {
-  return first.split('\n').sort().join('\n') === second.split('\n').sort().join('\n');
+  const [firstLines, secondLines] = [first, second].map((source) => source.split('\n').filter((line) => line.trim()).sort().join('\n'));
+
+  return firstLines === secondLines;
 }
 
 /** Others only added lines, and each is still in the model that it was added to, which User may have deleted. */

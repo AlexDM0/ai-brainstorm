@@ -103,7 +103,9 @@ an edit, something said about it, a verdict, an undo, or the rename of a sketch 
 an older source is merged with what changed since, model by model, and its references follow the sketches renamed since.
 A model is known by its name; one with a new name is the old one only when it kept most of its fields, two at least,
 or when nothing but its name changed. A model that one side deleted and the other side changed stays whole, with the change
-in it; one that the other side left as it was is deleted. When both sides changed the same lines, when the proposal uses a code name that
+in it; one that the other side left as it was is deleted. A field that one side only moved is there once; where the other side changed the
+same lines, it stays where that side has it. Two models that the merge puts side by side get one blank line between them, unless both are one-line types typed without one; blank lines that
+a side typed between two other models stay. When both sides changed the same lines (blank lines do not count), when the proposal uses a code name that
 changed hands since it was read, and for an `editSketch` with an older `basedOn` and no `follows`, the answer is 400 and nothing changes: read the sketch again, put the change on top of the new
 source, and send it with the new revision. `GET /api/changes` and `GET /api/board` both carry the sketches with their
 revision.

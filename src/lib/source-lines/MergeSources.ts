@@ -3,8 +3,10 @@ import type { AlignedSection } from './AlignedSections.ts';
 import { commonLines } from './CommonLines.ts';
 import { declaredName } from './DeclaredName.ts';
 import { linesWithEdits } from './LinesWithEdits.ts';
-import { hasOnlyWholeModels, type ModelBlock, modelBlocks } from './ModelBlocks.ts';
+import { canStandOutsideModels, hasOnlyWholeModels, type ModelBlock, modelBlocks } from './ModelBlocks.ts';
+import { type MovedLine, movedLines, withoutMoves } from './MovedLines.ts';
 import { SideOfMerge } from './SideOfMerge.ts';
+import { withSpacedModels } from './SpacedModels.ts';
 
 type LineReplacement = Omit<LineEdit, 'modelStart'>;
 
@@ -32,18 +34,51 @@ export function mergeSources(base: string, mine: string, theirs: string, options
   const theirSide = sideOfMerge(baseLines, theirLines);
   settleModels(baseLines, mySide, theirSide, options);
 
-  if ([baseLines, myLines, theirLines].every((lines) => hasOnlyWholeModels(lines))) dropEditsThatDoNotFit(baseLines, mySide, theirSide);
+  const mergedLines = () => linesWithEdits(baseLines, compatibleEdits(baseLines, mySide.edits, theirSide.edits));
 
-  return linesWithEdits(baseLines, compatibleEdits(mySide.edits, theirSide.edits)).join('\n');
+  // Halfway a typed bracket nobody can tell where a model ends, so there the lines stay as the merge puts them.
+  if (![baseLines, myLines, theirLines].every((lines) => hasOnlyWholeModels(lines))) return mergedLines().join('\n');
+  dropEditsThatDoNotFit(baseLines, mySide, theirSide);
+
+  return withSpacedModels(baseLines, [myLines, theirLines], mergedLines()).join('\n');
 }
 
-function compatibleEdits(mine: readonly LineEdit[], theirs: readonly LineEdit[]): LineEdit[] {
+function compatibleEdits(baseLines: readonly string[], mine: readonly LineEdit[], theirs: readonly LineEdit[]): LineEdit[] {
   // Only mine is split by line: their edit has to stay whole, or a model gets deleted around something that mine added to it.
   const allMyEdits = mine.flatMap(splitByLine);
-  const theirEdits = theirs.filter((theirEdit) => !allMyEdits.some((myEdit) => overlap(myEdit, theirEdit) || beginsWithInsertion(myEdit, theirEdit)));
+  const allTheirEdits = theirs.flatMap((theirEdit) => cutAtBlankLines(baseLines, theirEdit));
+  const theirEdits = allTheirEdits.filter((theirEdit) => !allMyEdits.some((myEdit) => overlap(myEdit, theirEdit) || beginsWithInsertion(myEdit, theirEdit)));
+  const refusedMoves = movedLines(baseLines, allTheirEdits).filter((move) => isHalfRefused(move, allMyEdits, theirEdits));
+
+  if (refusedMoves.length > 0) return compatibleEdits(baseLines, mine, withoutMoves(allTheirEdits, refusedMoves));
   const myEdits = allMyEdits.filter((myEdit) => !theirEdits.some((theirEdit) => beginsWithInsertion(theirEdit, myEdit)));
 
   return [...myEdits, ...theirEdits];
+}
+
+/** What mine did with the blank lines around the comment of a model is no reason to keep that comment where they moved or deleted the model. */
+function cutAtBlankLines(baseLines: readonly string[], edit: LineEdit): LineEdit[] {
+  const deleted = baseLines.slice(edit.start, edit.end);
+
+  if (edit.lines.length > 0 || !deleted.every(canStandOutsideModels) || deleted.every((line) => !line.trim())) return [edit];
+  const cuts = deleted.flatMap((line, index) => (line.trim() ? [] : [edit.start + index, edit.start + index + 1]));
+  const bounds = [...new Set([edit.start, ...cuts, edit.end])];
+
+  return bounds.slice(1).map((end, index) => ({ ...edit, start: bounds[index] ?? edit.start, end }));
+}
+
+/** Only one half of their move would be applied, so the line would be lost, or be there twice. A line that mine only deleted stays where they moved it. */
+function isHalfRefused({ text, place, deletion, insertion, lineOfInsertion }: MovedLine, myEdits: LineEdit[], theirEdits: LineEdit[]): boolean {
+  const isMovedByMineToo = myEdits.some((myEdit) => beginsWithInsertion(myEdit, insertion) || (beginsWithInsertion(insertion, myEdit) && lineOfInsertion < myEdit.lines.length));
+
+  if (isMovedByMineToo) return false;
+  const isDeleted = theirEdits.includes(deletion);
+
+  if (!theirEdits.includes(insertion)) return isDeleted;
+  const isUntouchedByMine = !myEdits.some(({ start, end }) => start <= place && place < end);
+  const isElsewhereInMine = myEdits.some(({ lines, modelStart }) => modelStart === insertion.modelStart && lines.some((line) => subjectOf(line) === subjectOf(text)));
+
+  return !isDeleted && (isUntouchedByMine || isElsewhereInMine);
 }
 
 /** When one side turns a block into a single line, the fields that the other side put in it have no model to be in: then mine wins the whole model. */
@@ -53,7 +88,7 @@ function dropEditsThatDoNotFit(baseLines: string[], mySide: SideOfMerge, theirSi
 
     if (myEdits.length === 0 || theirEdits.length === 0) continue;
 
-    if (!hasOnlyWholeModels(linesWithEdits(baseLines, compatibleEdits(myEdits, theirEdits), model))) theirSide.dropEditsIn(model);
+    if (!hasOnlyWholeModels(linesWithEdits(baseLines, compatibleEdits(baseLines, myEdits, theirEdits), model))) theirSide.dropEditsIn(model);
   }
 }
 

@@ -77,3 +77,22 @@ function randomFields(random: Random): string[] {
 
   return (names.length > 0 ? names : ['id']).map((name) => `  ${name}: ${FIELD_TYPES[random(FIELD_TYPES.length)]}`);
 }
+
+/** Moves fields within their models, and changes or adds one now and then. */
+export function modelsWithMovedFields(random: Random, models: Models): Models {
+  return new Map([...(random(2) ? editedModels(random, models) : models)].map(([name, fields]) => {
+    const others = [...fields];
+    const moved = others.splice(random(others.length), random(2));
+
+    others.splice(random(others.length + 1), 0, ...moved);
+
+    return [name, others];
+  }));
+}
+
+/** The number of blank lines between each two models that follow each other. */
+export function blankLinesBetweenModels(source: string): number[] {
+  const models = modelBlocks(source.split('\n'));
+
+  return models.slice(1).map(({ start }, index) => start - (models[index]?.end ?? 0));
+}
