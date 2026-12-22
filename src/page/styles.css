@@ -460,9 +460,6 @@ body[data-phase="decide"] .legend { display: none; }
 .illustration svg { display: block; width: 100%; height: auto; max-height: 340px; }
 
 /* Research */
-.research-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: -6px; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line-strong); }
-.research-badge.running { animation: pulse-badge var(--pulse-status) ease-in-out infinite; }
-@keyframes pulse-badge { 50% { opacity: 0.4; } }
 .research-card { border: 1px solid var(--line-strong); border-radius: var(--r-3); padding: 10px 12px; display: grid; gap: 6px; background: var(--surface); }
 .research-header { display: flex; align-items: center; gap: 8px; }
 .research-header h4 { margin: 0; font-size: var(--fs-body); font-weight: 600; }
@@ -589,6 +586,7 @@ body[data-phase="decide"] .legend { display: none; }
 .arrival.drop-target { box-shadow: -3px 0 0 var(--ink); }
 
 /* A balloon's detail area */
+.detail-panel.on-left { left: 24px; right: auto; }
 .detail-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-small); }
 .detail-source { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line-strong); background: var(--wash); border-radius: 0 var(--r-2) var(--r-2) 0; font-size: var(--fs-lead); line-height: var(--line-height-lead); }
 .detail-relations h3 { margin: 0 0 6px; font-size: var(--fs-small); font-weight: 600; color: var(--ink-muted); }

@@ -137,7 +137,8 @@ User asks for research in the chat. The board shows it; it has no button to ask.
 
 A decision's card shows the research on its point; the plan cites research as `#R1` next to the sentence it supports.
 Once the plan is written, have a separate subagent review it the same way (`startReview` / `completeReview` with
-target `plan`), and rewrite the plan in place with what it finds.
+target `plan`), and then rewrite the plan in place with what it finds, in one `setPlan` after `completeReview`: that
+rewrite keeps the review mark, a later one clears it.
 
 ## Modelling the data on the board
 
@@ -215,7 +216,9 @@ phase, by tab or in words; when User says to start deciding and the board is not
   with `proposeDecisions`: deciding starts at once, with the first point in focus. Unlike brainstorm, there is no
   correction pass first; a point framed wrong is reworded, split or dropped when User says so on reaching it.
 - **Dependencies.** Give every point its `dependsOn`: the points whose answer could change it. An answer marks those
-  downstream points for a recheck, so a missing link is a knock-on effect nobody checks.
+  downstream points for a recheck, so a missing link is a knock-on effect nobody checks. A list is numbered from `D1`, or
+  on from the highest number used before; when the server refuses a number that is not on the list, it says which
+  numbers the points get: send the list again with those.
 - **The point in focus.** Before arguing a point in the chat, `focusDecision` it and fill its card with
   `updateDecision`: `whyItMatters`, `buildsOn`, `dependsOn`, `facts` (unverified ones with `verified: false`),
   `options` with `caseFor` (👍), `caseAgainst` (⚔️) and `leadsTo`, `position` (🎯) with `positionOption`, and `flip`
@@ -242,8 +245,8 @@ When User starts the planning phase (in words, or with Go to Plan, which arrives
 write the plan`), write `plan.md` and `history.md` as brainstorm says, and let User watch it come in: send
 `setPlanProgress` with what you are doing ("Writing: how the board stays in step"), and `setPlan` with the document so
 far after each section, so the page fills in as you go. Then `setPlanProgress` "Being reviewed by a separate agent",
-run the review (`startReview` / `completeReview`, target `plan`), rewrite in place, and end with `setPlanProgress`
-null. Fold the working assumptions into the text, not as a list.
+run the review (`startReview`, then `completeReview`, target `plan`), rewrite in place with one `setPlan` after that, and
+end with `setPlanProgress` null. Fold the working assumptions into the text, not as a list.
 
 User comments on parts of the plan from the page; each comment arrives as a watcher line (`commented on the plan (C1)
 at "…": …`) and shows under its block with a spinner. Answer it by rewriting the plan in place (`setPlan`, plus

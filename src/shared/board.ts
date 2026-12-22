@@ -179,9 +179,11 @@ export type ReviewVerdict = 'holds' | 'corrected' | 'disputed';
 
 /** A second, separate agent's check of research or of the plan. */
 export interface Review {
-  state:   'running' | 'done';
-  verdict: ReviewVerdict | null;
-  notes:   string;
+  state:          'running' | 'done';
+  verdict:        ReviewVerdict | null;
+  notes:          string;
+  /** For a review of the plan: the rewrite that takes in what it found is made, so a next one is not reviewed. */
+  coversRewrite?: boolean;
 }
 
 export interface ResearchSource {
@@ -261,12 +263,16 @@ export interface Board {
   links:                 Link[];
   clusters:              Cluster[];
   decisions:             Decision[];
+  /** How many `D` ids were given out, so the id of a decision that is gone is never given out again. */
+  decisionCount:         number;
   /** Modelling the data is optional: its tab shows only once User asked for it. */
   modelStarted:          boolean;
   sketches:              Sketch[];
   /** How many `M` ids were given out, so the id of a removed or undone change is never given out again. */
   sketchChangeCount:     number;
   plan:                  Plan | null;
+  /** How many `C` ids were given out, so the id of a resolved comment is never given out again. */
+  planCommentCount:      number;
   ending:                string | null;
   research:              Research[];
   history:               HistoryEntry[];
@@ -382,8 +388,8 @@ export function emptyBoard(topic: string): Board {
   return normalizeBoard({ revision: 0, topic });
 }
 
-/** Fills what an older or partial board file lacks, so a board from an earlier version still opens. */
-export function normalizeBoard(stored: Partial<Board> & { revision: number; topic: string }): Board {
+/** Fills the fields that a board lacks. */
+export function normalizeBoard(given: Partial<Board> & { revision: number; topic: string }): Board {
   return {
     phase:                 'explore',
     decisionsStarted:      false,
@@ -392,17 +398,18 @@ export function normalizeBoard(stored: Partial<Board> & { revision: number; topi
     links:                 [],
     clusters:              [],
     decisions:             [],
+    decisionCount:         0,
     modelStarted:          false,
     sketchChangeCount:     0,
     plan:                  null,
+    planCommentCount:      0,
     ending:                null,
     research:              [],
     history:               [],
     removals:              [],
-    ...stored,
-    sketches:              (stored.sketches ?? []).map((sketch) => ({ ...sketch, acceptedEditIds: sketch.acceptedEditIds ?? [] })),
-    // Settled was a holding list in earlier boards; agreement now happens in Decide, so its ideas return to the graph.
-    ideas:                 (stored.ideas ?? []).map((idea) => (String(idea.place) === 'settled' ? { ...idea, place: 'board' } : idea)),
+    ...given,
+    sketches:              given.sketches ?? [],
+    ideas:                 given.ideas ?? [],
   };
 }
 

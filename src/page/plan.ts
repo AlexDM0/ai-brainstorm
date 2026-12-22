@@ -1,8 +1,8 @@
 import { marked } from 'marked';
 import type { Decision, Research } from '../shared/board.ts';
-import type { PhaseContext } from './decide.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
-import { reviewMark } from './research.ts';
+import type { PhaseContext } from './PhaseContext.ts';
+import { reviewMark } from './ResearchCard.ts';
 
 const endingChoices = ['Keep it here', 'Move it into a project’s docs', 'Hand it to a build session'];
 

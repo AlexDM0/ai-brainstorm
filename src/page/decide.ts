@@ -6,17 +6,10 @@ import {
   decisionKindTitles,
   decisionProgress,
 } from '../shared/board.ts';
+import { focusedDecision } from './FocusedDecision.ts';
 import { authorDot, escapeHtml, htmlElement, icon, keyCap } from './markup.ts';
-import { researchCard } from './research.ts';
-
-export interface PhaseContext {
-  board:  Board;
-  act(actions: Action[], toastMessage?: string): void;
-  /** Text typed but not sent yet, kept across re-renders so a change from Claude never wipes it. */
-  drafts: Map<string, string>;
-  showResearch(researchIds: string[]): void;
-  rerender(): void;
-}
+import type { PhaseContext } from './PhaseContext.ts';
+import { researchCard } from './ResearchCard.ts';
 
 const handledStates = new Set(['decided', 'dropped']);
 
@@ -45,10 +38,6 @@ export function renderDecide(container: HTMLElement, context: PhaseContext): voi
 
 export function focusOtherAnswer(container: HTMLElement): void {
   container.querySelector<HTMLTextAreaElement>('.other-answer textarea')?.focus();
-}
-
-export function focusedDecision(board: Board): Decision | undefined {
-  return board.decisions.find((decision) => decision.id === board.focusDecisionId);
 }
 
 // ——— Before the list arrives ———

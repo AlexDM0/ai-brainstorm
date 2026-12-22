@@ -373,3 +373,23 @@ People read the history to find why a line changed.
 - **One plain, human-written subject line**, with the history and measurements in the body only when
   they matter.
 - **No AI attribution of any kind:** no `Co-Authored-By`, no "generated with" footer.
+
+## In this repository
+
+The sections above are a copy of forge's constitution. This section says where the brainstorm board differs, and it wins.
+
+- **Layout.** The page and the server run in different places, so they stay apart: `src/page/` and `src/server/`, with one
+  folder per feature inside each (`src/page/model/`, `src/server/model/`). `src/lib/` and `src/shared/` are as above. The
+  shell of the page and the store of the server take the place of `services/`.
+- **State.** The board is one small document, owned by the server and sent whole to the page after every change. That one
+  document is the single source; it is not split into a store per domain.
+- **Boundaries.** What comes from outside is checked and mapped where it enters: `board.json`, the preferences file and the
+  requests to the API. The page and the server ship together and share the types of `src/shared/board.ts`, with no mapper
+  between them.
+- **Logging.** History entries are sentences, because the watcher prints them and Claude reads them. New code decides with
+  typed events and words them in one place, as `src/server/model/` does.
+- **Module load.** An entry file (`src/page/main.ts`, `src/server/main.ts`, `src/cli/main.ts`, `scripts/watchBoard.ts`) does
+  its work when it loads. No other file does.
+- **Names from before.** Files named in camelCase and constants not in SCREAMING_CASE keep their names until they are split or
+  rewritten. New files follow the rules above.
+- **Not in use yet.** Install versions, recordings of outside systems and architecture tests.

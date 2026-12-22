@@ -1,6 +1,7 @@
 import type { Board, Idea, LinkKind } from '../shared/board.ts';
+import { type OpenDetail, type Side, type Span, detailSide } from './DetailPlacement.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
-import { researchCard } from './research.ts';
+import { researchCard } from './ResearchCard.ts';
 
 const outgoing: Record<LinkKind, string> = { buildsOn: 'Builds on', pullsAgainst: 'Pulls against', alternativeTo: 'An alternative to' };
 const incoming: Record<LinkKind, string> = { buildsOn: 'Built on by', pullsAgainst: 'Pulls against', alternativeTo: 'An alternative to' };
@@ -12,8 +13,9 @@ const incoming: Record<LinkKind, string> = { buildsOn: 'Built on by', pullsAgain
 export class DetailPanel {
   private readonly element: HTMLElement;
   private ideaId:           string | null = null;
+  private side:             Side = 'right';
 
-  constructor() {
+  constructor(private readonly onClose: () => void) {
     this.element = htmlElement(`<aside class="research-panel detail-panel" aria-label="Detail" hidden></aside>`);
     document.body.append(this.element);
   }
@@ -22,14 +24,28 @@ export class DetailPanel {
     return !this.element.hidden;
   }
 
-  show(ideaId: string, board: Board): void {
+  /** What it tells of, and the part of the window that it covers. */
+  whatIsOpen(): OpenDetail | null {
+    if (this.ideaId === null || this.element.hidden) return null;
+    const { left, right } = this.element.getBoundingClientRect();
+
+    return { ideaId: this.ideaId, left, right };
+  }
+
+  /** Opens beside the balloon, and stays at that side: it would jump if it followed a balloon that moves. */
+  show(ideaId: string, board: Board, balloon: Span | null): void {
+    this.placeAt(this.isOpen() ? this.side : 'right');
     this.ideaId = ideaId;
     this.render(board);
+
+    if (balloon) this.placeAt(detailSide(balloon, this.spanOnRight(), window.innerWidth, this.side));
   }
 
   close(): void {
+    if (this.ideaId === null) return;
     this.ideaId = null;
     this.element.hidden = true;
+    this.onClose();
   }
 
   render(board: Board): void {
@@ -66,6 +82,17 @@ export class DetailPanel {
 
     if (!idea.source && !relations && !research.length) this.element.append(htmlElement(`<p class="muted">Nothing more is known about this idea yet.</p>`));
     this.element.querySelector('.close-button')!.addEventListener('click', () => this.close());
+  }
+
+  private placeAt(side: Side): void {
+    this.side = side;
+    this.element.classList.toggle('on-left', side === 'left');
+  }
+
+  private spanOnRight(): Span {
+    const { left, right } = this.element.getBoundingClientRect();
+
+    return this.side === 'right' ? { left, right } : { left: window.innerWidth - right, right: window.innerWidth - left };
   }
 }
 

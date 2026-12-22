@@ -1,6 +1,6 @@
 import { mergeSources } from '../../lib/source-lines/SourceLinesInterface.ts';
 import type { Sketch, SketchChange } from '../../shared/board.ts';
-import type { CodeNames, SketchTransaction } from './@types/SketchActionTypes.ts';
+import type { CodeNames, SketchUndoTransaction } from './@types/SketchActionTypes.ts';
 import { SketchContentUtil } from './utils/SketchContentUtil.ts';
 import { SketchNameUtil } from './utils/SketchNameUtil.ts';
 
@@ -42,7 +42,7 @@ export function extendUndoStep(step: SketchUndoStep, sketch: Sketch): void {
 }
 
 /** Takes the action back out of the current sketches; returns the names of those that hold later changes, which stay. */
-export function undoSketchStep(transaction: SketchTransaction, step: SketchUndoStep): string[] {
+export function undoSketchStep(transaction: SketchUndoTransaction, step: SketchUndoStep): string[] {
   const namesWithLaterChanges: string[] = [];
   const codeNamesNow = SketchContentUtil.codeNamesOf(transaction.board.sketches);
   const codeNamesRestored = restoredCodeNames(step, codeNamesNow);
@@ -94,7 +94,7 @@ function restoredCodeNames(step: SketchUndoStep, codeNamesNow: CodeNames): CodeN
   return restored;
 }
 
-function restoreSketch(transaction: SketchTransaction, step: SketchUndoStep, removed: Sketch, codeNames: CodeNames): void {
+function restoreSketch(transaction: SketchUndoTransaction, step: SketchUndoStep, removed: Sketch, codeNames: CodeNames): void {
   const sketches = transaction.board.sketches;
   const previousOrder = [...step.codeNamesBefore.keys()];
   const idsBefore = new Set(previousOrder.slice(0, previousOrder.indexOf(removed.id)));

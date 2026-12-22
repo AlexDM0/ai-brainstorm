@@ -1,21 +1,29 @@
 import { resolve } from 'node:path';
 import boardPage from '../page/index.html';
-import type { Action, Author, Board, UserPreferences } from '../shared/board.ts';
-import { BoardActionError, BoardStore } from './boardStore.ts';
-import { readPreferences, writePreferences } from './preferences.ts';
+import type { Board } from '../shared/board.ts';
+import { readPreferences, writePreferences } from './adapters/PreferencesFile.ts';
+import { BoardFileError } from './adapters/board-file/BoardFileError.ts';
+import { readActionRequest } from './adapters/requests/ActionRequest.ts';
+import { readPreferencesRequest } from './adapters/requests/PreferencesRequest.ts';
+import { BoardStore } from './store/BoardStore.ts';
+import { BoardActionError } from './transaction/BoardActionError.ts';
 
 const boardFilePath = resolve(process.argv[2] ?? process.env.BOARD_FILE ?? 'board.json');
 const port = Number(process.env.PORT ?? 4400);
-const store = new BoardStore(boardFilePath, process.env.TOPIC ?? 'Untitled brainstorm');
+const store = openStore();
+
+/** One file beside the board's code, shared by every session on every port, so a preference follows the owner. */
+const preferencesPath = resolve(import.meta.dir, '../../user-preferences.json');
 const heartbeatMilliseconds = 15_000;
 
-interface ActionRequest {
-  actor?:  Author;
-  actions: Action[];
-}
-
-function readActor(value: Author | undefined): Author {
-  return value === 'owner' ? 'owner' : 'claude';
+function openStore(): BoardStore {
+  try {
+    return new BoardStore(boardFilePath, process.env.TOPIC ?? 'Untitled brainstorm');
+  } catch (error) {
+    if (!(error instanceof BoardFileError)) throw error;
+    console.error(error.message);
+    process.exit(1);
+  }
 }
 
 function errorResponse(cause: unknown): Response {
@@ -73,18 +81,7 @@ const server = Bun.serve({
     '/api/actions': {
       POST: async (request) => {
         try {
-          // The store checks every field of every action and answers a missing or wrong one with a 400.
-          const body: ActionRequest | Action | Action[] = await request.json();
-          let actions: Action[];
-          let actor: Author = 'claude';
-
-          if (Array.isArray(body)) actions = body;
-          else if ('actions' in body) {
-            actions = body.actions;
-            actor = readActor(body.actor);
-          } else {
-            actions = [body];
-          }
+          const { actions, actor } = readActionRequest(await request.json());
 
           return Response.json(store.apply(actions, actor));
         } catch (error) {
@@ -103,12 +100,10 @@ const server = Bun.serve({
     },
     '/api/events':      { GET: () => liveBoardStream() },
     '/api/preferences': {
-      GET:  () => Response.json(readPreferences()),
+      GET:  () => Response.json(readPreferences(preferencesPath)),
       POST: async (request) => {
         try {
-          const change: Partial<UserPreferences> = await request.json();
-
-          return Response.json(writePreferences(change));
+          return Response.json(writePreferences(preferencesPath, readPreferencesRequest(await request.json())));
         } catch (error) {
           return errorResponse(error);
         }

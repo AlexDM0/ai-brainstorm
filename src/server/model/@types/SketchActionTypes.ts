@@ -22,6 +22,9 @@ export interface SketchTransaction {
   sharedCodeNamesAt(sketchId: string, revision: number): ReadonlySet<string>;
 }
 
+/** The part that an undo needs: it takes out what is on the board now. */
+export type SketchUndoTransaction = Pick<SketchTransaction, 'board' | 'touch'>;
+
 /** What a sketch action did, for the history. */
 export type SketchEvent =
   | { kind: 'modellingRequested' }

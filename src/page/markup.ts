@@ -45,6 +45,15 @@ export function htmlElement(markup: string): HTMLElement {
   return first;
 }
 
+/** A part that markup of ours is known to hold; its absence is a mistake in the markup. */
+export function partOf(container: ParentNode, selector: string): HTMLElement {
+  const part = container.querySelector<HTMLElement>(selector);
+
+  if (!part) throw new Error(`Missing ${selector}`);
+
+  return part;
+}
+
 export function keyCap(label: string): string {
   return `<kbd>${escapeHtml(label)}</kbd>`;
 }

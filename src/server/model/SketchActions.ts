@@ -1,6 +1,6 @@
 import { sketchCodeName } from '../../lib/model-language/ModelLanguageInterface.ts';
 import { changedLines, mergeSources, revertLines } from '../../lib/source-lines/SourceLinesInterface.ts';
-import type { Action, Sketch, SketchChange } from '../../shared/board.ts';
+import type { Action, Board, Sketch, SketchChange } from '../../shared/board.ts';
 import type { SketchAction, SketchActionType, SketchEvent, SketchTransaction } from './@types/SketchActionTypes.ts';
 import { changeCodeName } from './ChangeCodeName.ts';
 import { SketchRefusedError } from './SketchRefusedError.ts';
@@ -23,7 +23,7 @@ const SKETCH_ACTION_TYPES: Record<SketchActionType, true> = {
 const ACCEPTED_EDIT_IDS_PER_SKETCH = 20;
 
 export function isSketchAction(action: Action): action is SketchAction {
-  return Object.hasOwn(SKETCH_ACTION_TYPES, action.type);
+  return Object.keys(SKETCH_ACTION_TYPES).includes(action.type);
 }
 
 /** A sender that lost the answer sends the same request again; a request lands whole, so one accepted edit tells for all of it. */
@@ -33,11 +33,15 @@ export function requestIsAcceptedAlready(sketches: Sketch[], actions: Action[]):
   return actions.some((action) => action.type === 'editSketch' && action.editId !== undefined && acceptedEditIds.has(action.editId));
 }
 
+export function requireModellingStarted(board: Board): void {
+  if (!board.modelStarted) throw new SketchRefusedError({ reason: 'modellingNotStarted' });
+}
+
 /** Changes the transaction's board and tells what happened; null when the action changes nothing. */
 export function applySketchAction(transaction: SketchTransaction, action: SketchAction): SketchEvent | null {
   const board = transaction.board;
 
-  if (action.type !== 'startModelling' && !board.modelStarted) throw new SketchRefusedError({ reason: 'modellingNotStarted' });
+  if (action.type !== 'startModelling') requireModellingStarted(board);
 
   switch (action.type) {
     case 'startModelling': {

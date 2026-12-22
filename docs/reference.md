@@ -12,6 +12,9 @@ The board opens on <http://localhost:4400>. The state lives in one file, `board.
 another path is given. `--port` defaults to 4400. `--topic` is used only when the file does not exist yet.
 `brainstorm help` lists the commands and names this folder.
 
+A board from an earlier version opens as it is, and gets today's format with its next change. When the file cannot be used,
+the server stops, names the file and the field, and leaves the file as it was.
+
 ## How the two sides meet
 
 - The server owns `board.json`, the single source of truth. Every change, from the page or from Claude, goes through
@@ -25,7 +28,8 @@ another path is given. `--port` defaults to 4400. `--topic` is used only when th
 Every change is a `POST /api/actions` with one action, a list, or `{ "actions": [...] }`. A list lands as a whole or
 not at all. Ideas, and clusters, are named by id or by their exact label (case is ignored). Requests from `curl` count
 as Claude's; the page sends `"actor": "owner"`. The answer carries the new `revision` and a one-line summary per action;
-an error answers 400 with `{ "error": "..." }`.
+an error answers 400 with `{ "error": "..." }`, also when a field
+holds a value of the wrong type (a number for a text, a text for a list).
 
 ```bash
 curl -s localhost:4400/api/actions -H 'Content-Type: application/json' -d '[
@@ -97,13 +101,14 @@ sketch "Learning loop", whose code name is `LearningLoop`.
 
 ### Deciding and planning
 
-Decisions are named `D1`, `D2`, … in the order raised and never reused; the working assumptions are one group, `A`.
+Decisions are named `D1`, `D2`, … in the order raised and never reused, also not after a removal or an undo; the working
+assumptions are one group, `A`. Comments on the plan are named `C1`, `C2`, … in the same way.
 
 | Action | Fields | Effect |
 | --- | --- | --- |
 | `setPhase` | `phase` (`explore`, `model`, `decide`, `plan`) | Switches the page; the owner's tabs do the same. `model` only once the step has started |
-| `proposeDecisions` | `decisions`: a list of decision contents | Claude's list; deciding starts at once with the first point in focus |
-| `addDecision` | decision content | A new point, with the next number |
+| `proposeDecisions` | `decisions`: a list of decision contents | Claude's list; deciding starts at once with the first point in focus. A point without a `kind` is `contested`. The list goes on after the numbers of earlier points, so it starts at `D1` only when none was added before; a `dependsOn` that names no point of the list is refused, and the answer says which numbers it gets |
+| `addDecision` | decision content | A new point, with the next number; without a `kind` it is `raised` |
 | `updateDecision` | `decision`, any decision content, `state` | Fills in or changes a point |
 | `dropDecision`, `parkDecision` | `decision` | |
 | `removeDecision` | `decision` | Takes a point off the list entirely, for one that should never have been a decision |
@@ -117,7 +122,7 @@ Decisions are named `D1`, `D2`, … in the order raised and never reused; the wo
 | `pullOutAssumption` | `index` | The owner pulls one out to decide on its own |
 | `commentOnPlan` | `blockIndex`, `excerpt`, `text` | The owner's comment on one part of the plan (a request: it wakes Claude) |
 | `resolvePlanComment` | `comment` | Claude handled it, and it disappears |
-| `setPlan` | `markdown`, `updatedNote` | The plan document; `#D3` cites a decision, `[Proposed]` and `[Open]` mark what is not settled |
+| `setPlan` | `markdown`, `updatedNote` | The plan document; `#D3` cites a decision, `[Proposed]` and `[Open]` mark what is not settled. The first `setPlan` after `completeReview` keeps the review mark, since it takes in what the review found; the next one clears it. A review that is still running keeps running |
 | `endSession` | `choice` | The owner's choice of where the result goes |
 
 Decision content: `title`, `kind` (`redLine`, `contested`, `assumptions`, `raised`), `sources` (ideas), `whyItMatters`,
@@ -138,6 +143,9 @@ Decision content: `title`, `kind` (`redLine`, `contested`, `assumptions`, `raise
 `POST /api/undo` undoes the owner's last change; the page uses it for `Z`. In a sketch it takes out only what that
 change did: what came after it, such as a change Claude proposed, stays. `undone` in the answer is `false` when all of it
 had changed since, so that nothing was taken back; `keptIn` names the sketches where part of it stayed. Undoing a rename restores only the references the rename changed.
+Undoing a change to decisions, or the start of deciding, also puts back the phase, the point in focus and whether deciding
+had started, each only where it still is as that change left it. The start of deciding is not undone once a point was
+raised, answered or settled since: its decisions stay as they are.
 
 ## On the page
 
@@ -147,9 +155,8 @@ on a cut Claude proposes, `D` accepts it and `V` keeps it, `T` on an arrival pul
 undoes. Click selects, Shift-click selects a second, `G` merges the second into the first. Typing with no balloon under
 the pointer finds one. Balloons can be dragged.
 
-Drag the background or scroll to pan; pinch, or scroll with Ctrl or Cmd held, to zoom; `W` fits everything back in
-view. The holding lists sit folded in the top-right corner; click them or press `Q` to open them. The legend in the
-bottom-left corner folds away. `1` `2` `3` switch to Explore, Decide and Plan, or
+Drag the background to pan; scroll or pinch to zoom; `W` fits everything back in view. The holding lists sit folded in
+the top-right corner; click them or press `Q` to open them. The legend opens from the button beside them. `1` `2` `3` switch to Explore, Decide and Plan, or
 `1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started; in Decide, `Tab` types in Other.
 
 ## Watching for the owner's changes
