@@ -4,7 +4,7 @@ import type { BoardTransaction } from '../transaction/BoardTransaction.ts';
 import { EntityUtil } from '../transaction/utils/EntityUtil.ts';
 import type { ImagesByEntity, Stay, StayingPart, UndoPart } from './@types/UndoTypes.ts';
 import { applyUndoParts } from './ApplyUndoParts.ts';
-import { blockedParts } from './BlockedParts.ts';
+import { blockedParts, joinsSamePair } from './BlockedParts.ts';
 import { progressOf, undoPartsOf } from './UndoParts.ts';
 
 export interface EntitiesToRestore {
@@ -19,7 +19,9 @@ export interface EntitiesToRestore {
 export function restoreEntities(transaction: BoardTransaction, { images, removedSince, leftKinds }: EntitiesToRestore): Stay[] {
   const { board } = transaction;
   const parts = undoPartsOf(images).filter(({ kind }) => !leftKinds.includes(kind));
-  const progress = new Map(parts.map((part) => [part, progressOf(part, board, removedSince)]));
+  const unlinkedSince = [...images].flatMap(([key, { after }]) => (after && 'from' in after && removedSince.has(key) ? [after] : []));
+  const isUnlinkedSince = ({ change, before }: UndoPart) => change === 'putBack' && before !== null && 'from' in before && unlinkedSince.some((link) => joinsSamePair(link, before));
+  const progress = new Map(parts.map((part) => [part, isUnlinkedSince(part) ? 'changedSince' : progressOf(part, board, removedSince)]));
   const staying: StayingPart[] = parts.filter((part) => progress.get(part) === 'changedSince').map((part) => ({ part, reason: 'changedSince' }));
   let open = parts.filter((part) => progress.get(part) === 'open');
 

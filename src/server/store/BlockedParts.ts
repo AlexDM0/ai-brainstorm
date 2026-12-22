@@ -158,6 +158,6 @@ function returningLink(board: Board, { kind, id, change }: UndoPart): Link | und
   return kind === 'link' && change === 'putBack' ? board.links.find((link) => link.id === id) : undefined;
 }
 
-function joinsSamePair(first: Link, second: Link): boolean {
+export function joinsSamePair(first: Link, second: Link): boolean {
   return (first.from === second.from && first.to === second.to) || (first.from === second.to && first.to === second.from);
 }
