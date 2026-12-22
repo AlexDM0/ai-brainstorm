@@ -98,6 +98,9 @@
 .line-note[data-tone="said"] { color: var(--code-owner-ink); }
 .line-note[data-tone="proposed"] { color: var(--code-claude-ink); }
 .line-note .button { flex: none; display: block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+/* More sketches to choose from than fit: the note scrolls, since a taller line would no longer match the field over it. */
+.line-note:has(.button:nth-of-type(3)) { overflow: auto hidden; scrollbar-width: none; }
+.line-note:has(.button:nth-of-type(3)) .line-note-text { flex: none; }
 .code-field {
   position: absolute; left: var(--number-column); top: var(--code-top); height: calc(100% - 2 * var(--code-top));
   margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden;

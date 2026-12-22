@@ -3,8 +3,6 @@ import { codeMarkup } from './CodeMarkup.ts';
 import type { LineNote, MarkedLine } from './MarkedLines.ts';
 import { ModelWording } from './ModelWording.ts';
 
-const SHOWN_FIXES = 2;
-
 function toneOf(note: LineNote): string {
   if (note.kind === 'issue') return note.issue.level;
 
@@ -16,7 +14,7 @@ function noteButtons(note: LineNote): string {
 
   switch (note.kind) {
     case 'said': return button('data-action="modelLine"', 'Model this');
-    case 'issue': return note.issue.fixes.slice(0, SHOWN_FIXES).map((fix, index) => button(`data-action="applyFix" data-fix="${index}"`, ModelWording.fix(fix, note.issue.reason))).join('');
+    case 'issue': return note.issue.fixes.map((fix, index) => button(`data-action="applyFix" data-fix="${index}"`, ModelWording.fix(fix, note.issue.reason))).join('');
     case 'from': return button(`data-action="openReference" data-sketch="${escapeHtml(note.home.id)}" data-model="${escapeHtml(note.modelName)}"`, 'Open');
     default: return '';
   }

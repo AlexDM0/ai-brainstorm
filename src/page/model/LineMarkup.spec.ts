@@ -37,10 +37,11 @@ describe('lineMarkup', () => {
     expect(buttonsOf(markupOf('size number'))).toEqual(['Add : | data-action="applyFix" data-fix="0"']);
   });
 
-  test('offers at most two sketches to choose from', () => {
+  test('offers every sketch to choose from', () => {
     expect(buttonsOf(markupOf('lesson: Lesson', ['Loop', 'Log', 'Diary'].map(lessonSketch)))).toEqual([
       'Loop | data-action="applyFix" data-fix="0"',
       'Log | data-action="applyFix" data-fix="1"',
+      'Diary | data-action="applyFix" data-fix="2"',
     ]);
   });
 
