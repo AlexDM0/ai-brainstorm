@@ -2,6 +2,7 @@ import type { ChangedLine, SourceLine } from './@types/SourceLineTypes.ts';
 import { declaredName } from './DeclaredName.ts';
 import { placeBelow, placeOfAddedLine, placeOfRemovedLine } from './LinePlaces.ts';
 import { type ModelBlock, modelBlocks } from './ModelBlocks.ts';
+import { SourceIndex } from './SourceIndex.ts';
 import { SourceLineUtil } from './utils/SourceLineUtil.ts';
 
 /** Takes the added lines out and puts the removed ones back, around whatever was edited since. */
@@ -17,13 +18,14 @@ export function revertLines(source: string, added: ChangedLine[], removed: Chang
 /** The indexes of the added lines that are still in the source. */
 export function locateAddedLines(source: string, added: ChangedLine[]): number[] {
   const lines = SourceLineUtil.toSourceLines(source.split('\n'));
+  const sourceIndex = new SourceIndex(lines);
   const located: number[] = [];
   let previousInRun: number | null = null;
 
   for (const [index, line] of added.entries()) {
     if (!SourceLineUtil.hasSameContext(line, added[index - 1])) previousInRun = null;
     const placeInRun: number | null = previousInRun === null ? null : placeBelow(lines, previousInRun, line.text);
-    const place: number | null = placeInRun ?? placeOfAddedLine(lines, line, located.at(-1) ?? -1);
+    const place: number | null = placeInRun ?? placeOfAddedLine(lines, line, located.at(-1) ?? -1, sourceIndex);
     const locatedLine = place === null ? undefined : lines[place];
 
     if (place === null || !locatedLine) continue;

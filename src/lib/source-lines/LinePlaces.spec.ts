@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { placeBelow, placeOfAddedLine, placeOfRemovedLine } from './LinePlaces.ts';
+import { SourceIndex } from './SourceIndex.ts';
 import { SourceLineUtil } from './utils/SourceLineUtil.ts';
 
 /** Choosing between several places that could be it, and refusing all of them. */
@@ -20,6 +21,27 @@ describe('placeOfAddedLine', () => {
 
     expect(placeOfAddedLine(SourceLineUtil.toSourceLines(['x', line.text]), line, -1)).toBe(1);
     expect(placeOfAddedLine(SourceLineUtil.toSourceLines([line.text, line.text]), line, -1)).toBeNull();
+  });
+
+  test('looks only right above the place when an index of the source is given', () => {
+    let reads = 0;
+
+    const lines = Array.from({ length: 100 }, (_, model) => [`interface Model${model} {`, '  id: string', '  key: string', '}', '']).flat().map((text) => ({
+      get text() {
+        reads++;
+
+        return text;
+      },
+      changed: false,
+    }));
+
+    const line = { text: '  key: string', before: ['}', '', 'interface Model60 {', '  id: string'] };
+    const index = new SourceIndex(lines);
+
+    index.placesOf(line.text);
+    reads = 0;
+    expect(placeOfAddedLine(lines, line, 297, index)).toBe(302);
+    expect(reads).toBe(line.before.length);
   });
 });
 

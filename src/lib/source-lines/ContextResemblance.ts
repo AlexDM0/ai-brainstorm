@@ -1,13 +1,7 @@
-import type { ChangedLine } from './@types/SourceLineTypes.ts';
+import type { ChangedLine, SourceLine } from './@types/SourceLineTypes.ts';
 import { declaredName } from './DeclaredName.ts';
 import { modelAround, modelBlocks } from './ModelBlocks.ts';
 import { NestingUtil } from './utils/NestingUtil.ts';
-
-export interface ContextResemblance {
-  score: number;
-  /** All lines of the context, right above the spot and with nothing between. */
-  exact: boolean;
-}
 
 /** Fewer lines than this in a context means that the source starts right above them. */
 export const USUAL_CONTEXT_LINES = 4;
@@ -24,13 +18,20 @@ type ContextLine = string | typeof START_OF_SOURCE;
 
 type LineAbove = (offset: number) => ContextLine | undefined;
 
+/** All lines of the context are right above the place, with nothing between: no other place can resemble it more. */
+export function isRightBelowContext(line: ChangedLine, lines: readonly SourceLine[], place: number): boolean {
+  const lineAbove = unchangedLinesAbove(lines, place);
+
+  return contextOf(line).every((contextLine, offset) => contextLine === lineAbove(offset));
+}
+
 /**
- * Compares the context of a line with what is above a spot, past lines that were inserted, edited or deleted since.
- * Null when it is not the spot: the nearest line they share is in another block, or they share too little.
+ * Compares the context of a line with what is above a place, past lines that were inserted, edited or deleted since.
+ * Null when it is not the place: the nearest line they share is in another block, or they share too little.
  */
-export function contextResemblanceOf(line: ChangedLine, unchangedAbove: string[], isAdded: boolean): ContextResemblance | null {
-  const context: ContextLine[] = line.before.length < USUAL_CONTEXT_LINES ? [START_OF_SOURCE, ...line.before] : [...line.before];
-  const lineAbove: LineAbove = (offset) => (offset === unchangedAbove.length ? START_OF_SOURCE : unchangedAbove[unchangedAbove.length - 1 - offset]);
+export function contextResemblanceOf(line: ChangedLine, lines: readonly SourceLine[], place: number, isAdded: boolean): number | null {
+  const nearestFirst = contextOf(line);
+  const lineAbove = unchangedLinesAbove(lines, place);
   let missed: string[] = [];
   let offset = 0;
   let score = 0;
@@ -42,8 +43,6 @@ export function contextResemblanceOf(line: ChangedLine, unchangedAbove: string[]
   let ownDeclarationIsPassed = false;
   let ownModelIsFound = false;
   const isInModel = modelAround(modelBlocks(line.before), line.before.length) !== null;
-
-  const nearestFirst = context.reverse();
 
   for (const [index, contextLine] of nearestFirst.entries()) {
     const weight = weightOf(contextLine);
@@ -87,7 +86,30 @@ export function contextResemblanceOf(line: ChangedLine, unchangedAbove: string[]
   // Taking a line out of the wrong model costs more than leaving it, so a model with another name needs more proof.
   if (isAdded && !isInModel && missesDeclaration && sharedLines < REQUIRED_LINES_IN_RENAMED_MODEL) return null;
 
-  return anchored && (ownModelIsFound || score > total * SHARE_TO_EXCEED) ? { score, exact } : null;
+  return anchored && (ownModelIsFound || score > total * SHARE_TO_EXCEED) ? score : null;
+}
+
+/** The nearest line first. */
+function contextOf({ before }: ChangedLine): ContextLine[] {
+  const nearestFirst: ContextLine[] = [...before].reverse();
+
+  return before.length < USUAL_CONTEXT_LINES ? [...nearestFirst, START_OF_SOURCE] : nearestFirst;
+}
+
+/** Goes up only as far as it is asked, so that the whole source is not copied for each place. */
+function unchangedLinesAbove(lines: readonly SourceLine[], place: number): LineAbove {
+  const unchanged: string[] = [];
+  let next = place - 1;
+
+  return (offset) => {
+    for (; unchanged.length <= offset && next >= 0; next--) {
+      const line = lines[next];
+
+      if (line && !line.changed) unchanged.push(line.text);
+    }
+
+    return offset === unchanged.length ? START_OF_SOURCE : unchanged[offset];
+  };
 }
 
 function nameIn(line: ContextLine | undefined): string | null {

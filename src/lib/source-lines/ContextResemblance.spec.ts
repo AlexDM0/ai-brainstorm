@@ -1,45 +1,73 @@
 import { describe, expect, test } from 'bun:test';
-import { contextResemblanceOf } from './ContextResemblance.ts';
+import type { ChangedLine } from './@types/SourceLineTypes.ts';
+import { contextResemblanceOf, isRightBelowContext } from './ContextResemblance.ts';
+import { SourceLineUtil } from './utils/SourceLineUtil.ts';
 
 /** When a spot counts as the place of a changed line: small edits around it are fine, another block is not. */
 
 const LINE = { text: '  minutes: number', before: ['', 'interface Stage {', '  id: string', '  model: string'] };
 
-describe('contextResemblanceOf', () => {
-  test('is exact when the whole context is right above', () => {
-    expect(contextResemblanceOf(LINE, ['}', ...LINE.before], true)?.exact).toBe(true);
+function resemblanceBelow(above: string[], isAdded: boolean, line: ChangedLine = LINE): number | null {
+  return contextResemblanceOf(line, SourceLineUtil.toSourceLines(above), above.length, isAdded);
+}
+
+describe('isRightBelowContext', () => {
+  test('holds when the whole context is right above', () => {
+    const lines = SourceLineUtil.toSourceLines(['}', ...LINE.before, '  a: string']);
+
+    expect(isRightBelowContext(LINE, lines, 5)).toBe(true);
+    expect(isRightBelowContext(LINE, lines, 6)).toBe(false);
   });
 
+  test('looks past the lines of the change itself', () => {
+    const lines = [...SourceLineUtil.toSourceLines(LINE.before), { text: '  a: string', changed: true }];
+
+    expect(isRightBelowContext(LINE, lines, 5)).toBe(true);
+  });
+
+  test('knows a short context by the start of the source', () => {
+    const lines = SourceLineUtil.toSourceLines(['a', 'a']);
+
+    expect(isRightBelowContext({ text: 'b', before: ['a'] }, lines, 1)).toBe(true);
+    expect(isRightBelowContext({ text: 'b', before: ['a'] }, lines, 2)).toBe(false);
+  });
+});
+
+describe('contextResemblanceOf', () => {
   test('scores lower the more lines were typed between', () => {
-    const near = contextResemblanceOf(LINE, [...LINE.before, '  a: string'], true)?.score ?? 0;
-    const far = contextResemblanceOf(LINE, [...LINE.before, '  a: string', '  b: string'], true)?.score ?? 0;
+    const near = resemblanceBelow([...LINE.before, '  a: string'], true) ?? 0;
+    const far = resemblanceBelow([...LINE.before, '  a: string', '  b: string'], true) ?? 0;
 
     expect(near).toBeGreaterThan(far);
     expect(far).toBeGreaterThan(0);
   });
 
   test('refuses a spot in the next model', () => {
-    expect(contextResemblanceOf(LINE, [...LINE.before, '}', '', 'interface Other {'], true)).toBeNull();
+    expect(resemblanceBelow([...LINE.before, '}', '', 'interface Other {'], true)).toBeNull();
+  });
+
+  test('counts no bracket in a literal with an escaped quote', () => {
+    expect(resemblanceBelow([...LINE.before, String.raw`  quote: "say \"{\""`], true)).not.toBeNull();
   });
 
   test('refuses a model that shares only one field', () => {
-    expect(contextResemblanceOf(LINE, ['', 'interface Lesson {', '  id: string'], true)).toBeNull();
+    expect(resemblanceBelow(['', 'interface Lesson {', '  id: string'], true)).toBeNull();
   });
 
   test('knows the model by its name past many lines typed at its start', () => {
     const typed = Array.from({ length: 6 }, (_, index) => `  field${index}: string`);
 
-    expect(contextResemblanceOf(LINE, ['interface Stage {', ...typed, '  model: string'], false)).not.toBeNull();
-    expect(contextResemblanceOf(LINE, ['interface Other {', ...typed, '  model: string'], false)).toBeNull();
+    expect(resemblanceBelow(['interface Stage {', ...typed, '  model: string'], false)).not.toBeNull();
+    expect(resemblanceBelow(['interface Other {', ...typed, '  model: string'], false)).toBeNull();
   });
 
   test('takes a model with another name for the same one only when it starts with the same fields', () => {
-    expect(contextResemblanceOf(LINE, ['}', '', 'interface Step {', '  id: string', '  model: string'], false)).not.toBeNull();
-    expect(contextResemblanceOf(LINE, ['}', '', 'interface Step {', '  key: string', '  id: string', '  model: string'], false)).toBeNull();
+    expect(resemblanceBelow(['}', '', 'interface Step {', '  id: string', '  model: string'], false)).not.toBeNull();
+    expect(resemblanceBelow(['}', '', 'interface Step {', '  key: string', '  id: string', '  model: string'], false)).toBeNull();
   });
 
   test('knows a line without context by the start of the source', () => {
-    expect(contextResemblanceOf({ text: 'a', before: [] }, [], true)?.exact).toBe(true);
-    expect(contextResemblanceOf({ text: 'a', before: [] }, ['interface Other {'], true)).toBeNull();
+    expect(resemblanceBelow([], true, { text: 'a', before: [] })).not.toBeNull();
+    expect(resemblanceBelow(['interface Other {'], true, { text: 'a', before: [] })).toBeNull();
   });
 });
