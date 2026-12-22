@@ -5,16 +5,18 @@ export class AssumptionTicks {
   private knownTexts = new Set<string>();
   private readonly untickedTexts = new Set<string>();
 
-  /** Claude may have reworded an unticked assumption that is gone, so every text that is new beside it starts unticked. */
+  /**
+   * Claude may have reworded an unticked assumption that is gone, so every text that is new beside it starts unticked.
+   * The gone text stays unticked too, since an undo can bring it back.
+   */
   follow(assumptions: Assumption[]): void {
     const texts = new Set(assumptions.map((assumption) => assumption.text));
-    const goneTexts = [...this.untickedTexts].filter((text) => !texts.has(text));
+    const anUntickedOneLeft = [...this.knownTexts].some((text) => this.untickedTexts.has(text) && !texts.has(text));
 
-    if (goneTexts.length > 0) {
+    if (anUntickedOneLeft) {
       for (const text of texts) if (!this.knownTexts.has(text)) this.untickedTexts.add(text);
     }
 
-    for (const text of goneTexts) this.untickedTexts.delete(text);
     this.knownTexts = texts;
   }
 
