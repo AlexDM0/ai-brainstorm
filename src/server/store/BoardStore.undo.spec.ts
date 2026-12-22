@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSeededRandom } from '../../lib/source-lines/testing/SeededRandom.ts';
 import { type Action, type Author, type Board, possibilitiesLimit } from '../../shared/board.ts';
 import { ScratchBoard } from '../testing/ScratchBoard.ts';
+import type { EntityKey } from '../transaction/@types/EntityTypes.ts';
 import { BoardActionError } from '../transaction/BoardActionError.ts';
 import { EntityUtil } from '../transaction/utils/EntityUtil.ts';
 
@@ -10,7 +11,7 @@ import { EntityUtil } from '../transaction/utils/EntityUtil.ts';
  * together, and no undo may take away what Claude added or bring back what Claude took away. A failing round names its seed.
  */
 
-const ROUNDS = 25;
+const ROUNDS = 60;
 const STEPS_PER_ROUND = 90;
 const LABELS = ['Cost', 'cost!', 'Report', 'Scope', 'Outcomes', 'Baseline', 'Reuse', 'Audience', 'Format', 'Storage', 'Editor', 'Reader', 'Topic', 'Survey', 'Review', 'Archive'];
 const CLUSTER_LABELS = ['Group', 'group!', 'Other group'];
@@ -23,11 +24,13 @@ beforeEach(() => {
 
 afterEach(() => scratch.remove());
 
-/** Most of the names are there from the start, since an action on a name that is not there is refused. */
+/** Most of the names are there from the start, some of them linked and grouped, since an action on what is not there is refused. */
 function startRound(): void {
   scratch.remove();
   scratch = new ScratchBoard();
   scratch.claude(...LABELS.slice(0, 9).map((label): Action => ({ type: 'addIdea', label, place: 'possible' })));
+  scratch.claude(...LABELS.slice(1, 5).map((label, index): Action => ({ type: 'link', from: label, to: pickFrom(() => index, LABELS) })));
+  scratch.claude({ type: 'cluster', label: 'Group', ideas: LABELS.slice(0, 3) });
   scratch.claude({ type: 'addDecision', title: 'Storage' }, { type: 'addDecision', title: 'Format', dependsOn: ['D1'] });
 }
 
@@ -41,11 +44,14 @@ function pickFrom<Item>(random: Random, items: readonly Item[]): Item {
   return item;
 }
 
-function randomAction(random: Random, labels = LABELS): Action {
-  const [idea, other, cluster] = [pickFrom(random, labels), pickFrom(random, LABELS), pickFrom(random, CLUSTER_LABELS)];
+/** Many names fill the possibilities row; few names meet often in links and clusters. */
+const labelsOfRound = (seed: number) => (seed % 2 === 0 ? LABELS.slice(0, 3) : LABELS);
+
+function randomAction(random: Random, labels: string[], otherLabels = labels): Action {
+  const [idea, other, cluster] = [pickFrom(random, labels), pickFrom(random, otherLabels), pickFrom(random, CLUSTER_LABELS)];
   const decision = `D${1 + random(6)}`;
 
-  return pickFrom<() => Action>(random, [
+  const actionsOnIdeas: (() => Action)[] = [
     () => ({ type: 'addIdea', label: idea, place: 'possible' }),
     () => ({ type: 'addIdea', label: idea, place: 'possible' }),
     () => ({ type: 'addIdea', label: idea, buildsOn: [other], cluster }),
@@ -64,6 +70,9 @@ function randomAction(random: Random, labels = LABELS): Action {
     () => ({ type: 'cluster', label: cluster, ideas: [idea, other] }),
     () => ({ type: 'foldCluster', cluster, folded: random(2) === 0 }),
     () => ({ type: 'removeCluster', cluster }),
+  ];
+
+  const actionsOnDecisions: (() => Action)[] = [
     () => ({ type: 'addDecision', title: idea, dependsOn: random(2) === 0 ? [decision] : [] }),
     () => ({ type: 'startDeciding' }),
     () => ({ type: 'answerDecision', decision, text: 'Yes' }),
@@ -71,7 +80,9 @@ function randomAction(random: Random, labels = LABELS): Action {
     () => ({ type: 'decide', decision, outcome: 'Done' }),
     () => ({ type: 'reopenDecision', decision }),
     () => ({ type: 'removeDecision', decision }),
-  ])();
+  ];
+
+  return pickFrom(random, otherLabels === LABELS ? [...actionsOnIdeas, ...actionsOnDecisions] : actionsOnIdeas)();
 }
 
 /** Tells if the board took the actions; most refusals are a name that is not there. */
@@ -107,10 +118,10 @@ function problemsOn(board: Board): string[] {
   ];
 }
 
-function labelsTouchedLast(board: Board): string[] {
+function labelsTouchedLast(board: Board, labelsWithout: string[]): string[] {
   const labels = board.ideas.flatMap(({ label, revision }) => (revision === board.revision ? [label] : []));
 
-  return labels.length > 0 ? labels : LABELS;
+  return labels.length > 0 ? labels : labelsWithout;
 }
 
 const idsOn = (board: Board) => (['idea', 'link', 'cluster', 'decision'] as const).flatMap((kind) => EntityUtil.listOf(board, kind).map(({ id }) => EntityUtil.keyOf(kind, id)));
@@ -121,23 +132,24 @@ test('the board holds together after each step, and the work of Claude stays', (
 
   for (let seed = 1; seed <= ROUNDS; seed++) {
     const random = createSeededRandom(seed);
-    const addedByClaude = new Set<string>();
-    const takenAwayByClaude = new Set<string>();
+    const addedByClaude = new Set<EntityKey>();
+    const takenAwayByClaude = new Set<EntityKey>();
     const reasonsByClaude = new Map<string, string | undefined>();
+    const labels = labelsOfRound(seed);
     /** What User last worked on: Claude goes on with it half of the time, since an undo meets nothing new otherwise. */
-    let labelsInUse = LABELS;
+    let labelsInUse = labels;
     startRound();
 
     for (let step = 1; step <= STEPS_PER_ROUND; step++) {
       const before = scratch.board;
-      const isUndo = random(6) === 0 && scratch.store.canUndo();
+      const isUndo = random(4) === 0 && scratch.store.canUndo();
       const actor = random(5) < 2 ? 'owner' : 'claude';
 
       if (isUndo) {
         const { keptIn } = scratch.store.undo();
         undoCount += 1;
         partialUndoCount += keptIn.length > 0 ? 1 : 0;
-      } else if (!wasTaken(actor, Array.from({ length: random(5) === 0 ? 2 : 1 }, () => randomAction(random, actor === 'claude' && random(2) === 0 ? labelsInUse : LABELS)))) {
+      } else if (!wasTaken(actor, Array.from({ length: random(5) === 0 ? 2 : 1 }, () => randomAction(random, actor === 'claude' && random(2) === 0 ? labelsInUse : labels, labels)))) {
         continue;
       }
 
@@ -171,7 +183,7 @@ test('the board holds together after each step, and the work of Claude stays', (
 
       if (isUndo) continue;
 
-      if (actor === 'owner') labelsInUse = labelsTouchedLast(after);
+      if (actor === 'owner') labelsInUse = labelsTouchedLast(after, labels);
 
       for (const { id, reason } of after.ideas) {
         if (before.ideas.find((idea) => idea.id === id)?.reason === reason) continue;
@@ -203,7 +215,7 @@ test('an undo directly after an action restores the board as it was', () => {
     for (let step = 1; step <= STEPS_PER_ROUND; step++) {
       const before = contentOf(scratch.board);
       const entries = scratch.board.history.length;
-      const actions = Array.from({ length: 1 + random(3) }, () => randomAction(random));
+      const actions = Array.from({ length: 1 + random(3) }, () => randomAction(random, labelsOfRound(seed)));
       const actor = random(2) === 0 ? 'owner' : 'claude';
 
       if (!wasTaken(actor, actions) || actor === 'claude' || scratch.board.history.length === entries) continue;
