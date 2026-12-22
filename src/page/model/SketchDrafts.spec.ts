@@ -79,7 +79,8 @@ function draftsWith(answers: Answer[], newestSketch = sketchAt(1, 'a\nb\n')) {
 }
 
 const edit = (source: string, basedOn: number): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String) });
-const editIdsOf = (actions: Action[]) => actions.flatMap((action) => (action.type === 'editSketch' && action.editId ? [action.editId] : []));
+const closingEdit = (source: string, basedOn: number, follows: string[]): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String), follows });
+const editIdsOf =(actions: Action[]) => actions.flatMap((action) => (action.type === 'editSketch' && action.editId ? [action.editId] : []));
 
 describe('SketchDrafts', () => {
   test('sends typed text once typing pauses, with the revision it grew from', async () => {
@@ -267,8 +268,6 @@ describe('SketchDrafts', () => {
   });
 
   describe('when the page closes', () => {
-    const closingEdit = (source: string, basedOn: number, follows: string[]): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String), follows });
-
     /** What the page would send if it closed at the moment that the next request is under way. */
     async function closingDuringSend(setup: ReturnType<typeof draftsWith>, typed: string): Promise<Action[]> {
       let closing: Action[] = [];
@@ -370,7 +369,7 @@ describe('SketchDrafts', () => {
       drafts.write('loop', 'type A = 1\ntype B = 2');
 
       expect(closingIds).toHaveLength(1);
-      expect(drafts.unsentEdits()).toEqual([{ ...edit('type A = 1\ntype B = 2', 2), follows: closingIds } as Action]);
+      expect(drafts.unsentEdits()).toEqual([closingEdit('type A = 1\ntype B = 2', 2, closingIds)]);
     });
 
     test('still knows the closing edit when the edit before it is answered later', async () => {
