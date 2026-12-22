@@ -398,6 +398,18 @@ describe('SketchDrafts', () => {
       expect(text()).toBe('type A = 12\n\ntype C = 3');
     });
 
+    test('holds a line of Claude once that came in between the lines that the closing edit deleted', () => {
+      const { drafts, text } = draftsWith([]);
+      drafts.receive(boardWith(sketchAt(2, 'type A = 1\ntype B = 2')));
+      drafts.write('loop', 'type D = 4');
+      const closingIds = editIdsOf(drafts.unsentEdits());
+      drafts.receive(boardWith(sketchAt(3, 'type A = 1\ntype C = 3\ntype B = 2')));
+      expect(text()).toBe('type D = 4\ntype C = 3');
+      drafts.receive(boardWith(sketchAt(4, 'type C = 3\ntype E = 5\ntype D = 4', closingIds)));
+
+      expect(text()).toBe('type C = 3\ntype E = 5\ntype D = 4');
+    });
+
     test('forgets the closing edit once a later edit is answered', async () => {
       const { drafts, typingPauses } = backWithOneLine([{ revision: 3 }]);
       drafts.write('loop', 'type A = 1\ntype B = 2');

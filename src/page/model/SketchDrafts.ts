@@ -1,5 +1,6 @@
 import { mergeSources } from '../../lib/source-lines/SourceLinesInterface.ts';
 import type { Action, ActionResult, Sketch } from '../../shared/board.ts';
+import { sourceOnPage } from '../../shared/MergeTypedSource.ts';
 import { ActionRefusedError } from '../api.ts';
 
 const MERGE_ATTEMPTS = 5;
@@ -224,8 +225,8 @@ export class SketchDrafts {
       const landed = draft.sentEdits.filter((edit) => sketch.acceptedEditIds.includes(edit.editId)).at(-1);
       const base = landed?.source ?? draft.base;
       draft.base = base;
-      // The server merges an edit that lands later in this order, its own source first, so that is what the text will have grown from.
-      draft.sentEdits = closingEditsAfter(landed, draft.sentEdits).map((edit) => ({ ...edit, source: mergeSources(base, sketch.source, edit.source) }));
+      // The server merges an edit that lands later in the same way, so that is what the text will have grown from.
+      draft.sentEdits = closingEditsAfter(landed, draft.sentEdits).map((edit) => ({ ...edit, source: sourceOnPage(base, sketch.source, edit.source) }));
     }
 
     const hasUnsentText = draft.text !== draft.base;
