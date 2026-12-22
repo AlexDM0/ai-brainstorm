@@ -1,7 +1,8 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { changedLines } from './ChangedLines.ts';
 import { locateAddedLines, revertLines } from './RevertLines.ts';
 import { createSeededRandom } from './testing/SeededRandom.ts';
+import { NestingUtil } from './utils/NestingUtil.ts';
 
 /**
  * The promise that matters: a change can always be taken back exactly while nobody edited after it. Random sources from
@@ -110,6 +111,21 @@ describe('changedLines', () => {
 
       expect({ before, after, reverted: takeBack(before, after) }).toEqual({ before, after, reverted: before });
       expect(locateAddedLines(after, added)).toHaveLength(added.length);
+    }
+  });
+
+  test('counts the brackets of a source with many runs a few times for each run, not for each place', () => {
+    const sourceWith = (field: string) => Array.from({ length: 40 }, (_, model) => [`interface Model${model} {`, '  id: string', `  ${field}: {`, '    theme: string', '  }', '}', '']).flat().join('\n');
+    const [before, after] = [sourceWith('key'), sourceWith('name')];
+    const nestingOf = spyOn(NestingUtil, 'nestingOf');
+
+    try {
+      const { added } = changedLines(before, after);
+
+      expect(added).toHaveLength(40);
+      expect(nestingOf.mock.calls.length).toBeLessThan(20 * added.length * after.split('\n').length);
+    } finally {
+      nestingOf.mockRestore();
     }
   });
 });

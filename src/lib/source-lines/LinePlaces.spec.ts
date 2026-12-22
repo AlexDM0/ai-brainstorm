@@ -46,6 +46,24 @@ describe('placeOfAddedLine', () => {
 });
 
 describe('placeOfRemovedLine', () => {
+  test('does not go through the source again for each place', () => {
+    let reads = 0;
+
+    const lines = Array.from({ length: 100 }, (_, model) => [`interface Model${model} {`, '  id: string', '}', '']).flat().map((text) => ({
+      get text() {
+        reads++;
+
+        return text;
+      },
+      changed: false,
+    }));
+
+    const line = { text: '// key', before: ['a', 'b', 'c', 'd'] };
+
+    expect(placeOfRemovedLine(lines, line, -1)).toBeNull();
+    expect(reads).toBeLessThan(20 * lines.length);
+  });
+
   test('gives the index right below the context', () => {
     expect(placeOfRemovedLine(TWINS, { text: 'x', before: ['a'] }, -1)).toBe(1);
   });

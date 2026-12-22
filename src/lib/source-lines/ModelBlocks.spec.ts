@@ -63,4 +63,20 @@ describe('modelAround', () => {
   test('counts the end of the source as inside a model that is still open', () => {
     expect(modelAround(models, 5)?.name).toBe('B');
   });
+
+  test('looks at no model above the one that the place is in', () => {
+    let reads = 0;
+
+    const countedModels = models.map((model) => ({
+      ...model,
+      get start() {
+        reads++;
+
+        return model.start;
+      },
+    }));
+
+    expect(modelAround(countedModels, 4)?.name).toBe('B');
+    expect(reads).toBe(1);
+  });
 });

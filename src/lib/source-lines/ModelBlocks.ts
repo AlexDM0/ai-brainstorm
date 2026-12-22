@@ -21,14 +21,13 @@ const COMMENT = /^\s*(?:\/\/|\/?\*)/;
 
 /** The models in a source, top to bottom. A declaration always starts a new model, so one without a closing bracket takes no other model along. */
 export function modelBlocks(lines: readonly string[]): ModelBlock[] {
-  const names = lines.map(declaredName);
+  const declarations = lines.flatMap((line, start) => {
+    const name = declaredName(line);
 
-  return names.flatMap((name, start) => {
-    if (name === null) return [];
-    const nextDeclaration = names.findIndex((other, index) => index > start && other !== null);
-
-    return [{ name, start, ...endOfBlock(lines, start, nextDeclaration === -1 ? lines.length : nextDeclaration) }];
+    return name === null ? [] : [{ name, start }];
   });
+
+  return declarations.map(({ name, start }, index) => ({ name, start, ...endOfBlock(lines, start, declarations[index + 1]?.start ?? lines.length) }));
 }
 
 /** The names of the models in these sources, each once. */
@@ -38,7 +37,10 @@ export function modelNamesIn(...sources: string[]): string[] {
 
 /** The model that a line at `place` is in, when the line is put there or stands there; the declaration itself is not in its model. */
 export function modelAround(models: ModelBlock[], place: number): ModelBlock | null {
-  const model = models.filter(({ start }) => start < place).at(-1);
+  let last = models.length - 1;
+
+  while (last >= 0 && (models[last]?.start ?? 0) >= place) last--;
+  const model = models[last];
 
   return model && (place < model.end || !model.isClosed) ? model : null;
 }

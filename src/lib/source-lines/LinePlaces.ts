@@ -1,6 +1,7 @@
 import type { ChangedLine, SourceLine } from './@types/SourceLineTypes.ts';
-import { contextResemblanceOf, isRightBelowContext } from './ContextResemblance.ts';
+import { contextOf, contextResemblanceOf, isRightBelowContext } from './ContextResemblance.ts';
 import { declaredName } from './DeclaredName.ts';
+import { LinesAbove } from './LinesAbove.ts';
 import { canStandOutsideModels, hasOnlyWholeModels, modelAround, modelBlocks } from './ModelBlocks.ts';
 import { SourceIndex } from './SourceIndex.ts';
 import { NestingUtil } from './utils/NestingUtil.ts';
@@ -80,12 +81,17 @@ function bestPlace(lines: SourceLine[], line: ChangedLine, after: number, candid
 
   if (exactPlace !== undefined) return exactPlace;
   const mustBeInModel = !isAdded && !mustBeOutsideModels && !canStandOutsideModels(line.text) && hasOnlyWholeModels(lines.map(({ text }) => text), index.models);
-  const places = placesInOwnModel(line, nextFirst, index, modelNames);
+  const placesInModel = placesInOwnModel(line, nextFirst, index, modelNames);
+  const places = mustBeInModel ? placesInModel.filter((candidate) => modelAround(index.models, candidate)) : placesInModel;
+
+  if (places.length === 0) return null;
+  const context = contextOf(line);
+  const linesAbove = new LinesAbove(lines, index.nestings);
   let best: number | null = null;
   let bestScore = 0;
 
-  for (const place of mustBeInModel ? places.filter((candidate) => modelAround(index.models, candidate)) : places) {
-    const score = contextResemblanceOf(line, lines, place, isAdded);
+  for (const place of places) {
+    const score = contextResemblanceOf(context, linesAbove, place, isAdded);
 
     if (score === null || score <= bestScore) continue;
 

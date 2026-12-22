@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { ChangedLine } from './@types/SourceLineTypes.ts';
-import { contextResemblanceOf, isRightBelowContext } from './ContextResemblance.ts';
+import { contextOf, contextResemblanceOf, isRightBelowContext } from './ContextResemblance.ts';
+import { LinesAbove } from './LinesAbove.ts';
+import { NestingUtil } from './utils/NestingUtil.ts';
 import { SourceLineUtil } from './utils/SourceLineUtil.ts';
 
 /** When a spot counts as the place of a changed line: small edits around it are fine, another block is not. */
@@ -8,7 +10,7 @@ import { SourceLineUtil } from './utils/SourceLineUtil.ts';
 const LINE = { text: '  minutes: number', before: ['', 'interface Stage {', '  id: string', '  model: string'] };
 
 function resemblanceBelow(above: string[], isAdded: boolean, line: ChangedLine = LINE): number | null {
-  return contextResemblanceOf(line, SourceLineUtil.toSourceLines(above), above.length, isAdded);
+  return contextResemblanceOf(contextOf(line), new LinesAbove(SourceLineUtil.toSourceLines(above), above.map(NestingUtil.nestingOf)), above.length, isAdded);
 }
 
 describe('isRightBelowContext', () => {

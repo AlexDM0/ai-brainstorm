@@ -1,7 +1,8 @@
 import type { ChangedLine, SourceLine } from './@types/SourceLineTypes.ts';
 import { declaredName } from './DeclaredName.ts';
+import { type ContextLine, type LinesAbove, START_OF_SOURCE } from './LinesAbove.ts';
 import { modelAround, modelBlocks } from './ModelBlocks.ts';
-import { NestingUtil } from './utils/NestingUtil.ts';
+import { type Nesting, NestingUtil } from './utils/NestingUtil.ts';
 
 /** Fewer lines than this in a context means that the source starts right above them. */
 export const USUAL_CONTEXT_LINES = 4;
@@ -12,26 +13,65 @@ const PENALTY_PER_LINE = 0.01;
 const MAXIMUM_PENALTY = 0.1;
 const SHARE_TO_EXCEED = 0.5;
 const REQUIRED_LINES_IN_RENAMED_MODEL = 2;
-const START_OF_SOURCE = Symbol('start of source');
 
-type ContextLine = string | typeof START_OF_SOURCE;
+/** What a line needs to be compared with many places. */
+export interface LineContext {
+  line:         ChangedLine;
+  nearestFirst: ContextStep[];
+  isInModel:    boolean;
+}
+
+interface ContextStep {
+  contextLine:     ContextLine;
+  weight:          number;
+  isDeclaration:   boolean;
+  /** How the brackets on the context lines below this one add up. */
+  expectedNesting: Nesting;
+}
 
 type LineAbove = (offset: number) => ContextLine | undefined;
 
-/** All lines of the context are right above the place, with nothing between: no other place can resemble it more. */
-export function isRightBelowContext(line: ChangedLine, lines: readonly SourceLine[], place: number): boolean {
-  const lineAbove = unchangedLinesAbove(lines, place);
+export function contextOf(line: ChangedLine): LineContext {
+  const nearestFirst: ContextLine[] = [...line.before].reverse();
+  let expectedNesting = NestingUtil.FLAT;
 
-  return contextOf(line).every((contextLine, offset) => contextLine === lineAbove(offset));
+  if (line.before.length < USUAL_CONTEXT_LINES) nearestFirst.push(START_OF_SOURCE);
+
+  return {
+    line,
+    nearestFirst: nearestFirst.map((contextLine) => {
+      const step: ContextStep = { contextLine, weight: weightOf(contextLine), isDeclaration: nameIn(contextLine) !== null, expectedNesting };
+
+      if (contextLine !== START_OF_SOURCE) expectedNesting = NestingUtil.stack(NestingUtil.nestingOf(contextLine), expectedNesting);
+
+      return step;
+    }),
+    isInModel: modelAround(modelBlocks(line.before), line.before.length) !== null,
+  };
+}
+
+/** All lines of the context are right above the place, with nothing between: no other place can resemble it more. */
+export function isRightBelowContext({ before }: ChangedLine, lines: readonly SourceLine[], place: number): boolean {
+  let above = place - 1;
+
+  for (let i = before.length - 1; i >= 0; i--) {
+    while (lines[above]?.changed) above--;
+
+    if (lines[above]?.text !== before[i]) return false;
+    above--;
+  }
+
+  while (lines[above]?.changed) above--;
+
+  return before.length >= USUAL_CONTEXT_LINES || above < 0;
 }
 
 /**
  * Compares the context of a line with what is above a place, past lines that were inserted, edited or deleted since.
  * Null when it is not the place: the nearest line they share is in another block, or they share too little.
  */
-export function contextResemblanceOf(line: ChangedLine, lines: readonly SourceLine[], place: number, isAdded: boolean): number | null {
-  const nearestFirst = contextOf(line);
-  const lineAbove = unchangedLinesAbove(lines, place);
+export function contextResemblanceOf({ line, nearestFirst, isInModel }: LineContext, linesAbove: LinesAbove, place: number, isAdded: boolean): number | null {
+  const lineAbove: LineAbove = (above) => linesAbove.lineAbove(place, above);
   let missed: string[] = [];
   let offset = 0;
   let score = 0;
@@ -42,13 +82,10 @@ export function contextResemblanceOf(line: ChangedLine, lines: readonly SourceLi
   let missesDeclaration = false;
   let ownDeclarationIsPassed = false;
   let ownModelIsFound = false;
-  const isInModel = modelAround(modelBlocks(line.before), line.before.length) !== null;
 
-  for (const [index, contextLine] of nearestFirst.entries()) {
-    const weight = weightOf(contextLine);
-    const isDeclaration = nameIn(contextLine) !== null;
+  for (const [index, { contextLine, weight, isDeclaration, expectedNesting }] of nearestFirst.entries()) {
     const isOwnDeclaration = isInModel && isDeclaration && !ownDeclarationIsPassed;
-    const nearby: number | null = anchored ? offsetNearby(lineAbove, offset, contextLine) : offsetInSameBlock(lineAbove, contextLine, missed);
+    const nearby: number | null = anchored ? offsetNearby(lineAbove, offset, contextLine) : linesAbove.offsetInSameBlock(place, contextLine, expectedNesting);
     const found: number | null = nearby ?? (anchored && isOwnDeclaration ? offsetOfDeclaration(lineAbove, offset, contextLine) : null);
 
     total += weight;
@@ -56,9 +93,9 @@ export function contextResemblanceOf(line: ChangedLine, lines: readonly SourceLi
 
     if (found === null) {
       const beyond = nearestFirst.slice(index + 1);
-      const isBelowSameLine = beyond.length === 0 || beyond[0] === lineAbove(offset + 1);
+      const isBelowSameLine = beyond.length === 0 || beyond[0]?.contextLine === lineAbove(offset + 1);
       // changedLines reaches into the model above when another model starts with the same fields: then only the name tells.
-      const hasLookAlike = beyond.some((lineBeyond) => nameIn(lineBeyond) !== null);
+      const hasLookAlike = beyond.some((stepBeyond) => stepBeyond.isDeclaration);
       const isRenamed = exact && sharedLines >= REQUIRED_LINES_IN_RENAMED_MODEL && nameIn(lineAbove(offset)) !== null && isBelowSameLine && !hasLookAlike;
 
       if (isOwnDeclaration && !isRenamed) return null;
@@ -89,29 +126,6 @@ export function contextResemblanceOf(line: ChangedLine, lines: readonly SourceLi
   return anchored && (ownModelIsFound || score > total * SHARE_TO_EXCEED) ? score : null;
 }
 
-/** The nearest line first. */
-function contextOf({ before }: ChangedLine): ContextLine[] {
-  const nearestFirst: ContextLine[] = [...before].reverse();
-
-  return before.length < USUAL_CONTEXT_LINES ? [...nearestFirst, START_OF_SOURCE] : nearestFirst;
-}
-
-/** Goes up only as far as it is asked, so that the whole source is not copied for each place. */
-function unchangedLinesAbove(lines: readonly SourceLine[], place: number): LineAbove {
-  const unchanged: string[] = [];
-  let next = place - 1;
-
-  return (offset) => {
-    for (; unchanged.length <= offset && next >= 0; next--) {
-      const line = lines[next];
-
-      if (line && !line.changed) unchanged.push(line.text);
-    }
-
-    return offset === unchanged.length ? START_OF_SOURCE : unchanged[offset];
-  };
-}
-
 function nameIn(line: ContextLine | undefined): string | null {
   return line === undefined || line === START_OF_SOURCE ? null : declaredName(line);
 }
@@ -129,24 +143,6 @@ function offsetOfDeclaration(lineAbove: LineAbove, from: number, declaration: Co
 
 function offsetNearby(lineAbove: LineAbove, from: number, contextLine: ContextLine): number | null {
   for (let offset = from; offset <= from + REACH_IN_LINES; offset++) if (lineAbove(offset) === contextLine) return offset;
-
-  return null;
-}
-
-/** The nearest such line, unless the brackets on the way to it differ from those on the context lines missed so far. */
-function offsetInSameBlock(lineAbove: LineAbove, contextLine: ContextLine, missed: string[]): number | null {
-  const expected = missed.reduce((below, text) => NestingUtil.stack(NestingUtil.nestingOf(text), below), NestingUtil.FLAT);
-  let passed = NestingUtil.FLAT;
-  let offset = 0;
-
-  for (let candidate = lineAbove(offset); candidate !== undefined; candidate = lineAbove(++offset)) {
-    if (candidate === contextLine && passed.net === expected.net && passed.lowest >= expected.lowest) return offset;
-
-    if (candidate === START_OF_SOURCE) return null;
-    passed = NestingUtil.stack(NestingUtil.nestingOf(candidate), passed);
-
-    if (passed.net > Math.max(expected.net, 0)) return null;
-  }
 
   return null;
 }
