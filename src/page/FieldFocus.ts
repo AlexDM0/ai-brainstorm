@@ -33,7 +33,7 @@ export function focusKeysFor(names: string[]): string[] {
   return placed.map(({ name, place }) => `${name} ${place}/${counts.get(name)}`);
 }
 
-export function giveFocusKeys<Element extends Pick<HTMLElement, 'dataset'>>(elements: Element[], nameOf: (element: Element) => string): void {
+export function giveFocusKeys<KeyedElement extends Pick<HTMLElement, 'dataset'>>(elements: KeyedElement[], nameOf: (element: KeyedElement) => string): void {
   const focusKeys = focusKeysFor(elements.map(nameOf));
 
   elements.forEach((element, index) => {
