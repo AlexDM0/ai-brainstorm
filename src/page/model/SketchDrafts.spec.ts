@@ -391,7 +391,7 @@ describe('SketchDrafts', () => {
       const { drafts, text, closingIds } = backWithOneLine([]);
       drafts.receive(boardWith(sketchAt(3, 'type C = 3')));
       drafts.write('loop', 'type A = 12\n\ntype C = 3');
-      drafts.receive(boardWith(sketchAt(4, 'type A = 1\n\ntype C = 3', closingIds)));
+      drafts.receive(boardWith(sketchAt(4, 'type C = 3\n\ntype A = 1', closingIds)));
 
       expect(text()).toBe('type A = 12\n\ntype C = 3');
     });

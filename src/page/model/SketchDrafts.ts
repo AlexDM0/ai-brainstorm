@@ -224,8 +224,8 @@ export class SketchDrafts {
       const landed = draft.sentEdits.filter((edit) => sketch.acceptedEditIds.includes(edit.editId)).at(-1);
       const base = landed?.source ?? draft.base;
       draft.base = base;
-      // The server merges an edit that lands later with this source, so that is what the text will have grown from.
-      draft.sentEdits = closingEditsAfter(landed, draft.sentEdits).map((edit) => ({ ...edit, source: mergeSources(base, edit.source, sketch.source) }));
+      // The server merges an edit that lands later in this order, its own source first, so that is what the text will have grown from.
+      draft.sentEdits = closingEditsAfter(landed, draft.sentEdits).map((edit) => ({ ...edit, source: mergeSources(base, sketch.source, edit.source) }));
     }
 
     const hasUnsentText = draft.text !== draft.base;
