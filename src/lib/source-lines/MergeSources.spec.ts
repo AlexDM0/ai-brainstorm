@@ -185,6 +185,15 @@ describe('mergeSources', () => {
     });
   });
 
+  test('takes a model whole from mine when their edits do not fit in it any more', () => {
+    const block = 'type Stage = {\n  id: string\n}';
+    const withUser = 'type Stage = {\n  id: string\n  user: string\n}';
+
+    expect(mergeSources(block, 'type Stage = string', withUser)).toBe('type Stage = string');
+    expect(mergeSources(block, withUser, 'type Stage = string')).toBe(withUser);
+    expect(mergeSources('type Stage = string', 'type Stage = number', withUser)).toBe('type Stage = number');
+  });
+
   test.each([['one field','  id: string\n'], ['no field', '']])('adds a field to a model with %s that the other side only renamed', (_, field) => {
     const sourceOf = (name: string, added = '') => `interface ${name} {\n${field}${added}}\n\ninterface Stage {\n  id: string\n}`;
     const withUser = sourceOf('Run', '  user: string\n');

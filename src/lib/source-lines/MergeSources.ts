@@ -3,7 +3,7 @@ import type { AlignedSection } from './AlignedSections.ts';
 import { commonLines } from './CommonLines.ts';
 import { declaredName } from './DeclaredName.ts';
 import { linesWithEdits } from './LinesWithEdits.ts';
-import { type ModelBlock, modelBlocks } from './ModelBlocks.ts';
+import { hasOnlyWholeModels, type ModelBlock, modelBlocks } from './ModelBlocks.ts';
 import { SideOfMerge } from './SideOfMerge.ts';
 
 type LineReplacement = Omit<LineEdit, 'modelStart'>;
@@ -32,6 +32,8 @@ export function mergeSources(base: string, mine: string, theirs: string, options
   const theirSide = sideOfMerge(baseLines, theirLines);
   settleModels(baseLines, mySide, theirSide, options);
 
+  if ([baseLines, myLines, theirLines].every((lines) => hasOnlyWholeModels(lines))) dropEditsThatDoNotFit(baseLines, mySide, theirSide);
+
   return linesWithEdits(baseLines, compatibleEdits(mySide.edits, theirSide.edits)).join('\n');
 }
 
@@ -42,6 +44,17 @@ function compatibleEdits(mine: readonly LineEdit[], theirs: readonly LineEdit[])
   const myEdits = allMyEdits.filter((myEdit) => !theirEdits.some((theirEdit) => beginsWithInsertion(theirEdit, myEdit)));
 
   return [...myEdits, ...theirEdits];
+}
+
+/** When one side turns a block into a single line, the fields that the other side put in it have no model to be in: then mine wins the whole model. */
+function dropEditsThatDoNotFit(baseLines: string[], mySide: SideOfMerge, theirSide: SideOfMerge): void {
+  for (const model of modelBlocks(baseLines)) {
+    const [myEdits, theirEdits] = [mySide.editsIn(model), theirSide.editsIn(model)];
+
+    if (myEdits.length === 0 || theirEdits.length === 0) continue;
+
+    if (!hasOnlyWholeModels(linesWithEdits(baseLines, compatibleEdits(myEdits, theirEdits), model))) theirSide.dropEditsIn(model);
+  }
 }
 
 /** Decides for each model that a side deleted or moved if it stays, where, and with what in it. Without this, its new lines would end up outside a model. */
