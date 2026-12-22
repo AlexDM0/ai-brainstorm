@@ -1,4 +1,4 @@
-import { type ParsedSketch, parseSketches } from '../../lib/model-language/ModelLanguageInterface.ts';
+import { type ParsedSketch, modelAt, parseSketches } from '../../lib/model-language/ModelLanguageInterface.ts';
 import type { Sketch } from '../../shared/board.ts';
 import type { MapGuest } from './MapLayout.ts';
 
@@ -26,7 +26,7 @@ export function outsideReferencesTo(sketchId: string, readings: SketchReading[])
 
     return parsed.sketchReferences.flatMap(({ modelToken }) => {
       if (modelToken.home?.id !== sketchId) return [];
-      const model = parsed.models.find((candidate) => modelToken.line >= candidate.line && modelToken.line <= candidate.endLine);
+      const model = modelAt(parsed.models, modelToken.line, modelToken.start);
 
       return model ? [{ sketchId: sketch.id, sketchName: sketch.name, name: model.name, target: modelToken.text }] : [];
     });

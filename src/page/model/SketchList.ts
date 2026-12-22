@@ -1,3 +1,4 @@
+import { modelAt } from '../../lib/model-language/ModelLanguageInterface.ts';
 import { escapeHtml, htmlElement, icon } from '../markup.ts';
 import { ModelWording } from './ModelWording.ts';
 import { renderChildren } from './RenderChildren.ts';
@@ -41,7 +42,7 @@ function sketchMarkup({ sketch, parsed, errorCount }: SketchReading, isOpen: boo
   const sketchId = escapeHtml(sketch.id);
 
   const models = parsed.models.map((model) => {
-    const errorsInModel = parsed.issues.filter((issue) => issue.level === 'error' && issue.line >= model.line && issue.line <= model.endLine).length;
+    const errorsInModel = parsed.issues.filter((issue) => issue.level === 'error' && modelAt(parsed.models, issue.line, issue.start) === model).length;
     const name = escapeHtml(model.name);
 
     return `<li><button type="button" class="model-row${model.name === selectedModelName ? ' selected' : ''}" data-action="showModel" data-model="${name}" data-focus-key="model ${name}"><span class="model-row-name">${name}</span>${countMarkup(errorsInModel, ModelWording.count(model.fieldCount, 'field'))}</button></li>`;

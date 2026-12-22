@@ -35,6 +35,11 @@ describe('outsideReferencesTo', () => {
     expect(outsideReferencesTo('loop', sketchReadings([loop, report]))).toEqual([{ sketchId: 'report', sketchName: 'Report', name: 'Score', target: 'Lesson' }]);
   });
 
+  test('names the right one of two models on a line', () => {
+    const report = sketchNamed('Report', 'interface Page {} interface Score { lesson: Loop.Lesson }');
+    expect(outsideReferencesTo('loop', sketchReadings([loop, report])).map(({ name }) => name)).toEqual(['Score']);
+  });
+
   test('leaves out a reference to another sketch, and one a sketch makes to itself', () => {
     const own = sketchNamed('Loop', 'interface Lesson {\n  next: Loop.Lesson\n}');
     const report = sketchNamed('Report', 'interface Score {\n  mood: Diary.Mood\n}');

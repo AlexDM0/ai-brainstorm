@@ -69,4 +69,9 @@ describe('markedLines', () => {
     expect(kinds(loop, [report])).toEqual(['usedIn', 'open', null]);
     expect(linesOf(loop, [report])[0]?.note).toEqual({ kind: 'usedIn', sketchNames: ['Weekly report'] });
   });
+
+  test('tells the use of the second model on a line', () => {
+    const report = sketchNamed('Weekly report', 'interface Score {\n  first: Loop.Lesson\n}');
+    expect(kinds(sketchNamed('Loop', 'interface Run {} interface Lesson {}'), [report])).toEqual(['usedIn']);
+  });
 });

@@ -37,8 +37,8 @@ export function markedLines(reading: SketchReading, readings: SketchReading[]): 
     if (tokens.some((token) => token.kind === 'open')) return { kind: 'open' };
 
     for (const { home, text } of tokens) if (home) return { kind: 'from', home, modelName: text };
-    const declaredName = tokens.find((token) => token.kind === 'name')?.text;
-    const sketchNames = new Set(outsideReferences.flatMap((reference) => (reference.target === declaredName ? [reference.sketchName] : [])));
+    const declaredNames = new Set(tokens.flatMap((token) => (token.kind === 'name' ? [token.text] : [])));
+    const sketchNames = new Set(outsideReferences.flatMap((reference) => (declaredNames.has(reference.target) ? [reference.sketchName] : [])));
 
     return sketchNames.size > 0 ? { kind: 'usedIn', sketchNames: [...sketchNames] } : null;
   };
