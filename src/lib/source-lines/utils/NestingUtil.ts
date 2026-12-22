@@ -7,7 +7,7 @@ export interface Nesting {
 const FLAT: Nesting = { net: 0, lowest: 0 };
 
 function nestingOf(text: string): Nesting {
-  const brackets = text.replace(/"[^"]*"|'[^']*'|\/\/.*/g, '').match(/[{}()[\]]/g) ?? [];
+  const brackets = text.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*/g, '').match(/[{}()[\]]/g) ?? [];
   let net = 0;
   let lowest = 0;
 

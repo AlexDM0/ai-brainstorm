@@ -10,6 +10,9 @@ describe('NestingUtil', () => {
     ['} | {', { net: 0, lowest: -1 }],
     ['  a: "{" // {', { net: 0, lowest: 0 }],
     ['  a: Map<string, A[]>', { net: 0, lowest: 0 }],
+    [String.raw`  quote: "say \"{\""`, { net: 0, lowest: 0 }],
+    [String.raw`  quote: 'say \'{\''`, { net: 0, lowest: 0 }],
+    [String.raw`  slash: "\\" | {`, { net: 1, lowest: 0 }],
   ])('counts %j', (text, nesting) => {
     expect(NestingUtil.nestingOf(text)).toEqual(nesting);
   });
