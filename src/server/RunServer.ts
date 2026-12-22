@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { serveBoard } from './BoardServer.ts';
 import { ServerEnvironment } from './ServerEnvironment.ts';
 import { BoardFileError } from './adapters/board-file/BoardFileError.ts';
+import { followBoardFileLink } from './adapters/board-file/FollowBoardFileLink.ts';
 import { lockBoardFile } from './adapters/board-file/LockBoardFile.ts';
 import { BoardStore } from './store/BoardStore.ts';
 
@@ -32,8 +33,9 @@ export async function runServer(settings: ServerRunSettings): Promise<number> {
   const stopSignal = stopSignalExitCode();
 
   try {
-    const server = startServer(settings);
-    console.log(`Board on http://localhost:${server.port} — state in ${settings.boardFilePath}`);
+    const boardFilePath = followBoardFileLink(settings.boardFilePath);
+    const server = startServer({ ...settings, boardFilePath });
+    console.log(`Board on http://localhost:${server.port} — state in ${boardFilePath}`);
     const exitCode = await stopSignal;
     await server.stop();
 

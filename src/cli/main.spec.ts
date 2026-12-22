@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { chmodSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ScratchBoard } from '../server/testing/ScratchBoard.ts';
 
@@ -64,6 +64,15 @@ describe('a second server on the same board file', () => {
     expect(await refusalOf('serve', boardFile(), '--port', '0')).toBe(`The board file ${boardFile()} is already served by process ${child.pid}; use that board, or stop it first.`);
     expect(readdirSync(scratch.folder).map((name) => [name, readFileSync(boardFile(name), 'utf8')])).toEqual(filesBefore);
     expect((await fetch(`${address}/api/board`)).status).toBe(200);
+  });
+
+  test('is refused by way of a symbolic link too, and a save through the link keeps the link', async () => {
+    symlinkSync(scratch.file, boardFile('link.json'));
+    const { child, address } = await serve(boardFile('link.json'));
+    await fetch(`${address}/api/actions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"type":"addIdea","label":"Baseline"}' });
+
+    expect(scratch.readFile()).toContain('Baseline');
+    expect(await refusalOf('serve', scratch.file, '--port', '0')).toContain(`is already served by process ${child.pid};`);
   });
 
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGKILL'] as const) {
