@@ -28,7 +28,7 @@ const RULES: Rule[] = [
   namesThatAreTaken,
   ideasThatFindTheRowFull,
   marksOfTheBoardElsewhere,
-  decisionsThatOthersDependOn,
+  ideasAndDecisionsThatAreNamedSince,
   optionsThatAreMissing,
 ];
 
@@ -143,9 +143,17 @@ function marksOfTheBoardElsewhere({ board, open }: Attempt): StayingPart[] {
   }), 'changedSince');
 }
 
-function decisionsThatOthersDependOn({ board, open }: Attempt): StayingPart[] {
-  // A point can name one that is not there; only a point from after the action counts on it.
-  return blocked(open.filter(({ kind, id, change, after }) => kind === 'decision' && change === 'takeOff' && after && board.decisions.some((decision) => decision.revision > after.revision && decision.dependsOn.includes(id))), 'changedSince');
+/** A point or research can name what is not there; only one from after the action counts on it. */
+function ideasAndDecisionsThatAreNamedSince({ board, open }: Attempt): StayingPart[] {
+  return blocked(open.filter(({ kind, id, change, after }) => {
+    if (change !== 'takeOff' || !after) return false;
+    const decisions = board.decisions.filter(({ revision }) => revision > after.revision);
+    const research = board.research.filter(({ revision }) => revision > after.revision);
+
+    if (kind === 'idea') return decisions.some(({ sourceIdeaIds }) => sourceIdeaIds.includes(id)) || research.some(({ ideaIds }) => ideaIds.includes(id));
+
+    return kind === 'decision' && (decisions.some(({ dependsOn }) => dependsOn.includes(id)) || research.some(({ decisionIds }) => decisionIds.includes(id)));
+  }), 'changedSince');
 }
 
 function optionsThatAreMissing({ board, open }: Attempt): StayingPart[] {

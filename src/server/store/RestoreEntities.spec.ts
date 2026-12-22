@@ -174,6 +174,54 @@ describe('an idea, cluster or link that was added', () => {
   });
 });
 
+describe('what Claude did since with the same things', () => {
+  test('keeps its link when User had made and removed the same one before', () => {
+    scratch.claude({ type: 'addIdea', label: 'Other' });
+    scratch.owner({ type: 'link', from: 'Report', to: 'Other' });
+    scratch.owner({ type: 'unlink', from: 'Report', to: 'Other' });
+    scratch.claude({ type: 'link', from: 'Report', to: 'Other' });
+
+    expect(scratch.store.undo()).toMatchObject({ undone: false, keptIn: ['Report – Other'] });
+    expect(scratch.store.undo()).toMatchObject({ undone: false, keptIn: ['Report – Other'] });
+    expect(scratch.links()).toEqual(['report--builds-on--base', 'report--builds-on--other']);
+  });
+
+  test('gives no link back to a pair that Claude unlinked', () => {
+    scratch.owner({ type: 'link', from: 'Report', to: 'Base', kind: 'pullsAgainst' });
+    scratch.claude({ type: 'unlink', from: 'Report', to: 'Base' });
+
+    expect(scratch.store.undo()).toMatchObject({ undone: false, keptIn: ['Report – Base'] });
+    expect(scratch.links()).toEqual([]);
+  });
+
+  test('keeps the order of the possibilities as a whole', () => {
+    scratch.claude(...['One', 'Two', 'Three'].map((label) => ({ type: 'addIdea', label, place: 'possible' }) as const));
+    scratch.owner({ type: 'rankPossibilities', ideas: ['Two', 'One', 'Three'] });
+    scratch.claude({ type: 'rankPossibilities', ideas: ['Two', 'Three', 'One'] });
+
+    expect(scratch.store.undo().undone).toBe(false);
+    expect(['two', 'three', 'one'].map((id) => scratch.idea(id).rank)).toEqual([1, 2, 3]);
+  });
+
+  test('keeps the idea and the point that Claude attached research to', () => {
+    scratch.owner({ type: 'addIdea', label: 'New' });
+    scratch.claude({ type: 'addResearch', question: 'Is it new?', ideas: ['New'] });
+    expect(scratch.store.undo()).toMatchObject({ undone: false, keptIn: ['New'] });
+
+    scratch.owner({ type: 'addDecision', title: 'Storage' });
+    scratch.claude({ type: 'attachResearch', research: 'R1', decisions: ['D1'] });
+    expect(scratch.store.undo()).toMatchObject({ undone: false, keptIn: ['D1'] });
+  });
+
+  test('keeps the idea that a point of Claude comes from', () => {
+    scratch.owner({ type: 'addIdea', label: 'New' });
+    scratch.claude({ type: 'addDecision', title: 'Storage', sources: ['New'] });
+
+    expect(scratch.store.undo()).toMatchObject({ undone: false, keptIn: ['New'] });
+    expect(labels()).toContain('New');
+  });
+});
+
 describe('a decision', () => {
   test('that User added stays when another depends on it since', () => {
     scratch.owner({ type: 'addDecision', title: 'Storage' });

@@ -179,8 +179,9 @@ revision; the Undo button of a message sends it. An action that only opens a tab
 An undo takes back only what that change did and what still is as it left it: what came after it, such as a text or a
 change from Claude, stays. An answer stays together with the state and the outcome of its point. The board stays
 consistent, so a link does not come back without both its ideas or beside a newer one, nor an idea whose name is taken,
-that Claude merged or removed since, or that finds the possibilities row full. An idea that Claude linked, or a cluster that
-Claude used, is not taken off. `undone` in the answer is `false` when nothing was taken back because of this; `keptIn`
+that Claude merged or removed since, or that finds the possibilities row full. An idea that Claude linked, a cluster that
+Claude used, and an idea or a point that a later point or research names, are not taken off. An order of the possibilities
+goes back whole or not at all. `undone` in the answer is `false` when nothing was taken back because of this; `keptIn`
 names where part of the change stayed, and `summaries` says why. Undoing the rename of a sketch restores only the
 references the rename changed.
 
