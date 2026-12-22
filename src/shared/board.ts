@@ -433,7 +433,7 @@ export interface ActionResult {
 /** `undone` is false when everything the action did has changed since, so that nothing was taken back. */
 export interface UndoResult extends ActionResult {
   undone: boolean;
-  /** The names of the sketches where part of the action stayed, because it has changed since. */
+  /** The names of the ideas, links, clusters, decisions and sketches where part of the action stayed, because of what changed since. */
   keptIn: string[];
 }
 

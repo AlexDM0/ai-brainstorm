@@ -258,14 +258,75 @@ describe('undo', () => {
     expect(scratch.links()).toEqual(['outcomes--builds-on--baseline']);
   });
 
-  test('restores what User changed whole, so a later change to the same idea is lost with it', () => {
+  test('restores only what User changed, so a later change to the same idea stays', () => {
     scratch.claude({ type: 'addIdea', label: 'Baseline' });
     scratch.owner({ type: 'pin', idea: 'Baseline', pinned: true });
     scratch.claude({ type: 'describeIdea', idea: 'Baseline', reason: 'It is measurable' });
+
+    expect(scratch.store.undo()).toMatchObject({ undone: true, keptIn: [] });
+    expect(scratch.idea('baseline')).toMatchObject({ pinned: false, reason: 'It is measurable', revision: 4 });
+  });
+
+  test('of the change with a given revision is refused when that is not the last one', () => {
+    const { revision: first } = scratch.store.apply([{ type: 'addIdea', label: 'First' }], 'owner');
+    const { revision: second } = scratch.store.apply([{ type: 'addIdea', label: 'Second' }], 'owner');
+    scratch.claude({ type: 'addIdea', label: 'Third' });
+    const boardBefore = structuredClone(scratch.board);
+
+    expect(() => scratch.store.undo(first)).toThrow(new BoardActionError('This is not your last change any more; undo the later ones first'));
+    expect(() => scratch.store.undo(3)).toThrow(new BoardActionError('This change cannot be undone, or it was undone already'));
+    expect(scratch.board).toEqual(boardBefore);
+    scratch.store.undo(second);
+    expect(() => scratch.store.undo(second)).toThrow(BoardActionError);
+    scratch.store.undo(first);
+    expect(scratch.board.ideas.map((idea) => idea.label)).toEqual(['Third']);
+    expect(() => scratch.store.undo(first)).toThrow('was undone already');
+  });
+
+  test('of typing takes the revision of its last edit', () => {
+    scratch.claude({ type: 'startModelling' });
+    const type = (source: string) => scratch.store.apply([{ type: 'editSketch', sketch: 'Sketch 1', source, basedOn: scratch.board.revision }], 'owner').revision;
+    type('a');
+    const revision = type('ab');
+
+    expect(scratch.store.undo(revision).undone).toBe(true);
+    expect(scratch.board.sketches[0]?.source).toBe('');
+  });
+
+  test('is not for the point in focus alone, so the work of Claude on it stays', () => {
+    scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage' }, { title: 'Format' }] });
+    scratch.owner({ type: 'focusDecision', decision: 'D2' });
+    scratch.claude({ type: 'updateDecision', decision: 'D2', whyItMatters: 'It is read by hand' }, { type: 'decide', decision: 'D2', outcome: 'JSON' });
+
+    expect(() => scratch.store.undo()).toThrow(new BoardActionError('Nothing to undo'));
+    expect(scratch.decision('D2')).toMatchObject({ state: 'decided', outcome: 'JSON', whyItMatters: 'It is read by hand' });
+  });
+
+  test('of an answer that Claude settled since leaves both points, and says so', () => {
+    scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage' }, { title: 'Format' }] });
+    scratch.owner({ type: 'answerDecision', decision: 'D1', text: 'A file' }, { type: 'focusDecision', decision: 'D2' });
+    scratch.claude({ type: 'updateDecision', decision: 'D2', whyItMatters: 'It is read by hand' }, { type: 'decide', decision: 'D1', outcome: 'One file' });
+
+    expect(scratch.store.undo()).toMatchObject({ undone: false, keptIn: ['D1'], summaries: [expect.stringContaining('could not undo, because "D1" changed since: ')] });
+    expect(scratch.board).toMatchObject({ focusDecisionId: 'D2', decisions: [{ state: 'decided', outcome: 'One file', answer: { text: 'A file' } }, { whyItMatters: 'It is read by hand' }] });
+  });
+
+  test('of an answer leaves what Claude wrote on the points since', () => {
+    scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage' }, { title: 'Format', dependsOn: ['D1'] }] });
+    scratch.owner({ type: 'answerDecision', decision: 'D1', text: 'A file' }, { type: 'focusDecision', decision: 'D2' });
+    scratch.claude({ type: 'updateDecision', decision: 'D1', buildsOn: 'Nothing' }, { type: 'updateDecision', decision: 'D2', flip: 'More readers' });
+
+    expect(scratch.store.undo()).toMatchObject({ undone: true, keptIn: [] });
+    expect(scratch.board).toMatchObject({ focusDecisionId: 'D1', decisions: [{ state: 'open', answer: null, buildsOn: 'Nothing' }, { flip: 'More readers' }] });
+  });
+
+  test('takes an entity that it puts back off the removals', () => {
+    scratch.claude({ type: 'addIdea', label: 'Baseline' }, { type: 'addIdea', label: 'Outcomes', buildsOn: ['Baseline'] });
+    scratch.owner({ type: 'removeIdea', idea: 'Baseline' });
+    expect(scratch.store.changesSince(1).removals).toHaveLength(2);
     scratch.store.undo();
 
-    expect(scratch.idea('baseline')).toMatchObject({ pinned: false, revision: 4 });
-    expect(scratch.idea('baseline').reason).toBeUndefined();
+    expect(scratch.store.changesSince(1)).toMatchObject({ removals: [], ideas: [{ id: 'baseline' }], links: [{ id: 'outcomes--builds-on--baseline' }] });
   });
 
   test('takes only the changes of User, the newest first, and leaves those of Claude', () => {
@@ -311,7 +372,7 @@ describe('undo', () => {
 
   test('puts no point in focus that is gone since', () => {
     scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage' }, { title: 'Format' }] });
-    scratch.owner({ type: 'focusDecision', decision: 'D2' });
+    scratch.owner({ type: 'answerDecision', decision: 'D2', text: 'JSON' }, { type: 'focusDecision', decision: 'D2' });
     scratch.claude({ type: 'removeDecision', decision: 'D1' });
     scratch.store.undo();
 

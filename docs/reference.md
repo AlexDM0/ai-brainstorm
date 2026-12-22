@@ -172,13 +172,21 @@ attributes, `data-` attributes, frames, `<img>` and animation.
 | `attachResearch` | `research`, `ideas`, `decisions` | Links research to balloons or decisions |
 | `startReview`, `completeReview` | `target` (`plan` or a research id), `verdict`, `notes` | A separate agent's check; the page shows only that it ran |
 
-`POST /api/undo` undoes the owner's last change; the page uses it for `Z`. In a sketch it takes out only what that
-change did: what came after it, such as a change Claude proposed, stays. `undone` in the answer is `false` when all of it
-had changed since, so that nothing was taken back; `keptIn` names the sketches where part of it stayed. Undoing a rename
-restores only the references the rename changed.
+`POST /api/undo` undoes the owner's last change; the page uses it for `Z`. With a `revision` (the one that
+`POST /api/actions` answered with) it is refused, and nothing changes, unless the last change that can be undone made that
+revision; the Undo button of a message sends it. An action that only opens a tab or puts a point in focus cannot be undone.
+
+An undo takes back only what that change did and what still is as it left it: what came after it, such as a text or a
+change from Claude, stays. An answer stays together with the state and the outcome of its point. The board stays
+consistent, so a link does not come back without both its ideas or beside a newer one, nor an idea whose name is taken,
+that Claude merged or removed since, or that finds the possibilities row full. An idea that Claude linked, or a cluster that
+Claude used, is not taken off. `undone` in the answer is `false` when nothing was taken back because of this; `keptIn`
+names where part of the change stayed, and `summaries` says why. Undoing the rename of a sketch restores only the
+references the rename changed.
+
 Undoing a change to decisions, or the start of deciding, also puts back the phase, the point in focus and whether deciding
 had started, each only where it still is as that change left it. The start of deciding is not undone once a point was
-raised, answered or settled since: its decisions stay as they are.
+raised or got another state since: its decisions stay as they are.
 
 ## On the page
 

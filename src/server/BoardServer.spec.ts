@@ -103,6 +103,17 @@ test('a revision that is no number is refused', async () => {
   }
 });
 
+test('an undo of a revision that is not the last change is refused, and none asks for the last one', async () => {
+  const undo = async (body: string) => fetch(`${addressOf('localhost')}/api/undo`, { method: 'POST', headers: JSON_HEADERS, body });
+  scratch.owner({ type: 'addIdea', label: 'Baseline' });
+  const refused = await undo('{"revision":1}');
+
+  expect({ status: refused.status, answer: await refused.json() }).toEqual({ status: 400, answer: { error: 'This is not your last change any more; undo the later ones first' } });
+  expect(scratch.board.revision).toBe(2);
+  expect(await (await undo('{"revision":2}')).json()).toMatchObject({ undone: true, summaries: ['undid: added "Baseline" (owner)'] });
+  expect(await (await undo('')).json()).toMatchObject({ undone: true, summaries: ['undid: added "Outcomes" (owner)'] });
+});
+
 test('a change that cannot be written fails with the reason', async () => {
   mkdirSync(`${scratch.file}.tmp`);
   const logged = spyOn(console, 'error').mockImplementation(() => {});

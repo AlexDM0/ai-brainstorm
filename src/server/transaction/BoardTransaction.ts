@@ -55,10 +55,16 @@ export class BoardTransaction {
     return idea;
   }
 
-  touchedDecision(reference: string): Decision {
+  decision(reference: string): Decision {
     const decision = this.board.decisions.find((candidate) => candidate.id.toLowerCase() === String(reference).trim().toLowerCase());
 
     if (!decision) throw new BoardActionError(`No decision ${reference}`);
+
+    return decision;
+  }
+
+  touchedDecision(reference: string): Decision {
+    const decision = this.decision(reference);
     this.touch('decision', decision.id);
 
     return decision;
@@ -72,8 +78,12 @@ export class BoardTransaction {
     for (const [kind, id] of [...this.touched.keys()].map(EntityUtil.kindAndIdOf)) {
       const entity = EntityUtil.listOf(board, kind).find((candidate) => candidate.id === id);
 
-      if (entity) entity.revision = board.revision;
-      else board.removals.push({ kind, id, revision: board.revision });
+      if (entity) {
+        entity.revision = board.revision;
+        board.removals = board.removals.filter((removal) => removal.kind !== kind || removal.id !== id);
+      } else {
+        board.removals.push({ kind, id, revision: board.revision });
+      }
     }
 
     this.addToHistory(summaries, 'change');

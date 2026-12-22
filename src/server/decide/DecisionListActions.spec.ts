@@ -256,6 +256,8 @@ describe('leaving the list', () => {
   test('the point in focus can be chosen', () => {
     expect(scratch.owner({ type: 'focusDecision', decision: 'd2' })).toEqual(['focused D2 "Format"']);
     expect(scratch.board.focusDecisionId).toBe('D2');
+    expect(scratch.store.canUndo()).toBe(false);
+    expect(scratch.decision('D2').revision).toBe(1);
   });
 
   test('every action on a point is refused for one that does not exist', () => {

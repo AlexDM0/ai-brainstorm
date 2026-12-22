@@ -90,7 +90,8 @@ export function applyDecisionListAction(transaction: BoardTransaction, action: D
     }
 
     case 'focusDecision': {
-      const decision = transaction.touchedDecision(action.decision);
+      // The focus belongs to the board: the decision itself does not change, so this alone is nothing to undo.
+      const decision = transaction.decision(action.decision);
       board.focusDecisionId = decision.id;
       summaries.push(`focused ${DecisionUtil.describe(decision)}`);
 

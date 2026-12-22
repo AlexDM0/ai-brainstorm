@@ -19,21 +19,30 @@ function asSentence(summary: string): string {
 /** Sends what User does to the board, and tells how it went. */
 export class ActionSender {
   /** `onFailure` puts back what the page showed ahead of the answer. */
-  constructor(private readonly toasts: Toasts, private readonly onFailure: () => void) {}
+  constructor(private readonly toasts: Pick<Toasts, 'show' | 'showFailure'>, private readonly onFailure: () => void) {}
 
   readonly act: Act = (actions, message) => void this.send(actions, message);
 
-  readonly undo = (): void => {
-    sendUndo()
-      .then((result) => (result.undone ? this.toasts.show(undoOutcome(result)) : this.toasts.showFailure(undoOutcome(result))))
-      .catch((error: Error) => this.toasts.showFailure(error.message));
-  };
+  /** Takes back the last change, whichever that is. */
+  readonly undo = (): void => void this.takeBack();
+
+  /** With a revision, takes back only the change that made it. */
+  private async takeBack(revision?: number): Promise<void> {
+    try {
+      const result = await sendUndo(revision);
+
+      if (result.undone) this.toasts.show(undoOutcome(result));
+      else this.toasts.showFailure(undoOutcome(result));
+    } catch (error) {
+      this.toasts.showFailure(error instanceof Error ? error.message : String(error));
+    }
+  }
 
   private async send(actions: Action[], message?: string): Promise<void> {
     try {
-      await sendActions(actions);
+      const { revision } = await sendActions(actions);
 
-      if (message) this.toasts.show(message, this.undo);
+      if (message) this.toasts.show(message, () => void this.takeBack(revision));
     } catch (error) {
       this.toasts.showFailure(error instanceof Error ? error.message : String(error));
       this.onFailure();

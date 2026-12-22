@@ -6,6 +6,7 @@ import { readActionRequest } from './adapters/requests/ActionRequest.ts';
 import { readPreferencesRequest } from './adapters/requests/PreferencesRequest.ts';
 import { type RequestRefusal, requestRefusalFor } from './adapters/requests/RequestGuard.ts';
 import { readSince } from './adapters/requests/SinceRequest.ts';
+import { readUndoRequest } from './adapters/requests/UndoRequest.ts';
 import type { BoardStore } from './store/BoardStore.ts';
 import { BoardActionError } from './transaction/BoardActionError.ts';
 
@@ -125,9 +126,9 @@ export function serveBoard({ store, preferencesPath, port, isDevelopment }: Boar
       },
     },
     '/api/undo': {
-      POST: () => {
+      POST: async (request) => {
         try {
-          return Response.json(store.undo());
+          return Response.json(store.undo(readUndoRequest(await request.text())));
         } catch (error) {
           return errorResponse(error);
         }

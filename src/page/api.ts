@@ -31,8 +31,9 @@ export function sendActions(actions: Action[], outlivesPage = false): Promise<Ac
   return postJson('/api/actions', JSON.stringify({ actor: 'owner', actions }), outlivesPage);
 }
 
-export function sendUndo(): Promise<UndoResult> {
-  return postJson('/api/undo', '{}');
+/** Without a revision, the last change is undone; with one, only when that change made it. */
+export function sendUndo(revision?: number): Promise<UndoResult> {
+  return postJson('/api/undo', JSON.stringify({ revision }));
 }
 
 export async function readBoard(): Promise<LiveBoard> {

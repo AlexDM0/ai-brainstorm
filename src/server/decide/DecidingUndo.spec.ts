@@ -34,6 +34,10 @@ test('an action that touches no decision and starts nothing has no step', () => 
   expect(decidingUndoStepFor(board({}), board({ decisionsStarted: true }), [])).not.toBeNull();
 });
 
+test('an action that puts another point in focus has a step', () => {
+  expect(decidingUndoStepFor(started, { ...started, focusDecisionId: 'D2' }, [])).toMatchObject({ before: { focusDecisionId: 'D1' } });
+});
+
 test('puts back what the action changed', () => {
   expect(undoneOn(started)).toMatchObject({ decisionsStarted: false, focusDecisionId: null, phase: 'explore' });
 });
@@ -67,14 +71,14 @@ describe('deciding went on since it started', () => {
   const step = stepOf(unstarted, started);
   const wentOn = (...decisions: Decision[]) => decidingWentOnSince({ ...started, decisions }, step);
 
-  test('when a point was raised, answered, settled or put aside', () => {
+  test('when a point was raised or got another state', () => {
     expect(wentOn(decision('D1', 'open'), decision('D2', 'open'))).toBe(true);
 
-    for (const state of ['answered', 'decided', 'dropped', 'parked'] as const) expect(wentOn(decision('D1', state))).toBe(true);
+    for (const state of ['answered', 'decided', 'dropped', 'parked', 'waiting', 'toCheck'] as const) expect(wentOn(decision('D1', state))).toBe(true);
   });
 
   test('but not when a point was only prepared or taken off the list', () => {
-    for (const state of ['open', 'waiting', 'toCheck'] as const) expect(wentOn(decision('D1', state))).toBe(false);
+    expect(wentOn({ ...decision('D1', 'open'), whyItMatters: 'It holds everything' })).toBe(false);
     expect(wentOn()).toBe(false);
   });
 

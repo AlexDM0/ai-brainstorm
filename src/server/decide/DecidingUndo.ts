@@ -9,20 +9,18 @@ export interface DecidingUndoStep {
   statesAfter: ReadonlyMap<string, DecisionState>;
 }
 
-const HANDLED_STATES: DecisionState[] = ['answered', 'decided', 'dropped', 'parked'];
-
 /** Null for an action that was not about deciding: its undo leaves the phase and the point in focus alone. */
 export function decidingUndoStepFor(before: Board, after: Board, touchedDecisionIds: string[]): DecidingUndoStep | null {
-  if (touchedDecisionIds.length === 0 && before.decisionsStarted === after.decisionsStarted) return null;
+  if (touchedDecisionIds.length === 0 && before.decisionsStarted === after.decisionsStarted && before.focusDecisionId === after.focusDecisionId) return null;
 
   return { before: decidingFieldsOf(before), after: decidingFieldsOf(after), statesAfter: new Map(after.decisions.map((decision) => [decision.id, decision.state])) };
 }
 
-/** True when the action started deciding and work was done on the points since: turning it off would leave that to be wiped. */
+/** True when the action started deciding and a point was raised or moved on since: turning it off would leave that to be wiped. */
 export function decidingWentOnSince(board: Board, { before, after, statesAfter }: DecidingUndoStep): boolean {
   if (before.decisionsStarted || !after.decisionsStarted) return false;
 
-  return board.decisions.some(({ id, state }) => !statesAfter.has(id) || (HANDLED_STATES.includes(state) && statesAfter.get(id) !== state));
+  return board.decisions.some(({ id, state }) => statesAfter.get(id) !== state);
 }
 
 /** Puts back each field that still is as the action left it. Comes after the decisions are restored, since the point that was in focus can be gone. */

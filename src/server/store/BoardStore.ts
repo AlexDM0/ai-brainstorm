@@ -5,12 +5,16 @@ import { decidingUndoStepFor, decidingWentOnSince, undoDecidingStep } from '../d
 import { requestIsAcceptedAlready } from '../model/SketchActions.ts';
 import { SketchSourceHistory } from '../model/SketchSourceHistory.ts';
 import { sketchUndoStepFor, undoSketchStep } from '../model/SketchUndo.ts';
+import type { BeforeImages } from '../transaction/@types/EntityTypes.ts';
 import { BoardActionError } from '../transaction/BoardActionError.ts';
 import { BoardTransaction } from '../transaction/BoardTransaction.ts';
+import { EntityUtil } from '../transaction/utils/EntityUtil.ts';
+import type { ImagesByEntity } from './@types/UndoTypes.ts';
 import { applyAction } from './ApplyAction.ts';
 import { changesSince } from './ChangesSince.ts';
 import { restoreEntities } from './RestoreEntities.ts';
 import { UndoHistory } from './UndoHistory.ts';
+import { undoSentence } from './UndoWording.ts';
 
 /** The last history entry, while it is typing in one sketch that a next edit can join. */
 interface Typing {
@@ -79,51 +83,56 @@ export class BoardStore {
     if (typedSketchId !== undefined) this.typing = { actor, sketchId: typedSketchId, revision: this.board.revision };
     const everySummary = [...transaction.summaries, ...transaction.requests];
     const deciding = decidingUndoStepFor(boardBefore, this.board, transaction.touchedIds('decision'));
-    // Starting the step is not an edit: undoing it would leave the Model tab without a sketch.
-    const isUndoable = actor === 'owner' && (transaction.beforeImages.size > 0 || deciding !== null) && !actions.some((action) => action.type === 'startModelling');
+    // A new point in focus is undone with the rest of an action, but is no edit by itself.
+    const isEdit = transaction.beforeImages.size > 0 || boardBefore.decisionsStarted !== this.board.decisionsStarted;
+    // Starting the step is not an edit either: undoing it would leave the Model tab without a sketch.
+    const isUndoable = actor === 'owner' && isEdit && !actions.some((action) => action.type === 'startModelling');
 
     if (typingContinues) {
       this.extendTypingUndo(typedSketchId, actor);
     } else if (isUndoable) {
       this.undoHistory.add({
-        summary:      everySummary.join('; '),
-        beforeImages: transaction.beforeImages,
-        sketches:     sketchUndoStepFor(boardBefore.sketches, this.board.sketches, touchedSketchIds),
+        revision: this.board.revision,
+        summary:  everySummary.join('; '),
+        images:   imagesOf(transaction.beforeImages, this.board),
+        sketches: sketchUndoStepFor(boardBefore.sketches, this.board.sketches, touchedSketchIds),
         deciding,
       });
     }
+
+    if (actor === 'claude') this.undoHistory.rememberRemoved([...imagesOf(transaction.beforeImages, this.board)].flatMap(([key, { after }]) => (after ? [] : [key])));
 
     this.tellListeners();
 
     return { revision: this.board.revision, summaries: everySummary };
   }
 
-  /** Restores what the owner's last action touched to how it was before that action; in a sketch, later changes stay. */
-  undo(): UndoResult {
+  /** Takes back what the owner's last action did, and nothing that changed since. With a revision, only when that action made it. */
+  undo(revision?: number): UndoResult {
     const step = this.undoHistory.last();
+
+    if (revision !== undefined && step?.revision !== revision) {
+      throw new BoardActionError(this.undoHistory.has(revision) ? 'This is not your last change any more; undo the later ones first' : 'This change cannot be undone, or it was undone already');
+    }
 
     if (!step) throw new BoardActionError('Nothing to undo');
     const transaction = new BoardTransaction(this.board, 'owner');
     const decidingWentOn = step.deciding !== null && decidingWentOnSince(this.board, step.deciding);
     // Sketches are undone line by line.
-    restoreEntities(transaction, step.beforeImages, decidingWentOn ? ['sketch', 'decision'] : ['sketch']);
+    const entityStays = restoreEntities(transaction, { images: step.images, removedSince: step.removedSince, leftKinds: decidingWentOn ? ['sketch', 'decision'] : ['sketch'] });
+    const decisionsStay = decidingWentOn || (entityStays.some(({ kind }) => kind === 'decision') && transaction.touchedIds('decision').length === 0);
 
-    if (step.deciding && !decidingWentOn) undoDecidingStep(transaction.board, step.deciding);
-    const keptIn = undoSketchStep(transaction, step.sketches);
-    const leftAsIs = whatStayed(keptIn, decidingWentOn);
-    const undone = transaction.beforeImages.size > 0 || leftAsIs.length === 0;
-
-    const summaries = [
-      undone
-        ? `undid: ${[step.summary, ...leftAsIs.map(({ note }) => note)].join('; ')}`
-        : `could not undo, because ${leftAsIs.map(({ reason }) => reason).join(' and ')}: ${step.summary}`,
-    ];
+    if (step.deciding && !decisionsStay) undoDecidingStep(transaction.board, step.deciding);
+    const sketchStays = undoSketchStep(transaction, step.sketches).map((name) => ({ name, reason: 'changedSince' as const }));
+    const stays = [...entityStays, ...sketchStays];
+    const undone = transaction.beforeImages.size > 0 || (stays.length === 0 && !decidingWentOn);
+    const summaries = [undoSentence({ summary: step.summary, undone, stays, decidingWentOn })];
 
     this.commit(transaction, summaries);
     this.undoHistory.removeLast();
     this.tellListeners();
 
-    return { revision: this.board.revision, summaries, undone, keptIn };
+    return { revision: this.board.revision, summaries, undone, keptIn: stays.map(({ name }) => name) };
   }
 
   private isTyping(sketchId: string, actor: Author): boolean {
@@ -135,7 +144,7 @@ export class BoardStore {
   private extendTypingUndo(sketchId: string, actor: Author): void {
     const sketch = this.board.sketches.find((candidate) => candidate.id === sketchId);
 
-    if (actor === 'owner' && sketch) this.undoHistory.extendLast(sketch);
+    if (actor === 'owner' && sketch) this.undoHistory.extendLast(sketch, this.board.revision);
   }
 
   /** Writes first: when that fails, nothing in memory has changed yet. */
@@ -152,11 +161,11 @@ export class BoardStore {
   }
 }
 
-/** What an undo leaves alone since it changed after the action: a note for an undo in part, a reason for one that did nothing. */
-function whatStayed(sketchNames: string[], decidingWentOn: boolean): { note: string; reason: string }[] {
-  const names = sketchNames.map((name) => `"${name}"`).join(', ');
-  const sketches = { note: `kept what changed since in ${names}`, reason: `${names} changed since` };
-  const decisions = { note: 'kept the decisions, because deciding went on since', reason: 'deciding went on since' };
+/** No commit changes a board that was the current one, so what it holds stays as the action left it. */
+function imagesOf(beforeImages: BeforeImages, boardAfter: Board): ImagesByEntity {
+  return new Map([...beforeImages].map(([key, before]) => {
+    const [kind, id] = EntityUtil.kindAndIdOf(key);
 
-  return [...(names ? [sketches] : []), ...(decidingWentOn ? [decisions] : [])];
+    return [key, { before, after: EntityUtil.listOf(boardAfter, kind).find((entity) => entity.id === id) ?? null }];
+  }));
 }
