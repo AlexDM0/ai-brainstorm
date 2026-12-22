@@ -1,4 +1,5 @@
 import type { Action, Board, Decision, Phase } from '../shared/board.ts';
+import { renderAroundFocus } from './FieldFocus.ts';
 import { planIsBeingWritten } from './GoToPlan.ts';
 import { escapeHtml, htmlElement } from './markup.ts';
 
@@ -19,9 +20,11 @@ export function whatComesBeforePlan(board: Board, open: Decision[]): string {
  * that says what comes first, and the view stays where it is.
  */
 export class PhaseGate {
+  private readonly popoverPlace = htmlElement('<div></div>');
   private popover: HTMLElement | null = null;
 
   constructor(private readonly draftDecisions: () => void) {
+    document.body.append(this.popoverPlace);
     document.addEventListener('pointerdown', (event) => {
       if (this.popover && event.target instanceof Node && !this.popover.contains(event.target)) this.close();
     });
@@ -43,7 +46,9 @@ export class PhaseGate {
 
   /** Refreshes an open popover, which goes away once its phase can be shown. */
   refresh(board: Board, act: Act): void {
-    if (this.popover) this.openWhenBlocked(this.popover.dataset.phase === 'plan' ? 'plan' : 'decide', board, act);
+    if (!this.popover) return;
+    const phase = this.popover.dataset.phase === 'plan' ? 'plan' : 'decide';
+    renderAroundFocus(this.popoverPlace, () => this.openWhenBlocked(phase, board, act));
   }
 
   /** Gives whether the phase has to wait; the popover under its tab then says for what. */
@@ -57,7 +62,7 @@ export class PhaseGate {
 
     blocked.style.top = `${(bounds?.bottom ?? 48) + 8}px`;
     blocked.style.right = `${Math.max(window.innerWidth - (bounds?.right ?? window.innerWidth - 24), 12)}px`;
-    document.body.append(blocked);
+    this.popoverPlace.append(blocked);
     this.popover = blocked;
 
     return true;
@@ -76,7 +81,7 @@ export class PhaseGate {
     const popover = htmlElement(`<div class="popover compact phase-popover first-decisions" data-phase="decide" role="dialog">
       <h3>No decisions yet</h3>
       <p>${board.modelStarted ? 'Tell Claude in the chat that deciding starts, or ask for the list here.' : 'Draft the list now, or model the data first.'}</p>
-      <div class="actions"><button type="button" class="button primary" data-answer="draft">Draft the decisions</button>${board.modelStarted ? '' : '<button type="button" class="button" data-answer="model">Model the data first</button>'}</div>
+      <div class="actions"><button type="button" class="button primary" data-answer="draft" data-focus-key="draftDecisions">Draft the decisions</button>${board.modelStarted ? '' : '<button type="button" class="button" data-answer="model" data-focus-key="startModelling">Model the data first</button>'}</div>
     </div>`);
 
     popover.querySelector('[data-answer="draft"]')?.addEventListener('click', () => {
@@ -100,7 +105,7 @@ export class PhaseGate {
       const popover = htmlElement(`<div class="popover compact phase-popover" data-phase="plan" role="dialog">
         <h3>Not written yet</h3>
         <p>Every decision is settled.</p>
-        <div class="actions"><button type="button" class="button primary">Write the plan</button></div>
+        <div class="actions"><button type="button" class="button primary" data-focus-key="requestPlan">Write the plan</button></div>
       </div>`);
 
       popover.querySelector('button')!.addEventListener('click', () => {
@@ -111,19 +116,20 @@ export class PhaseGate {
       return popover;
     }
 
-    const firstOpen = open[0];
-    const linkLabel = !nothingDecided && firstOpen ? `${escapeHtml(firstOpen.id)} · ${escapeHtml(firstOpen.title)}` : 'Go to Decide';
+    const firstOpen = nothingDecided ? undefined : open[0];
+    const linkLabel = firstOpen ? `${escapeHtml(firstOpen.id)} · ${escapeHtml(firstOpen.title)}` : 'Go to Decide';
+    const focusKey = firstOpen ? `openDecision ${escapeHtml(firstOpen.id)}` : 'goToDecide';
 
     const popover = htmlElement(`<div class="popover compact phase-popover" data-phase="plan" role="dialog">
       <h3>Not available yet</h3>
       <p>${whatComesBeforePlan(board, open)} Settle the decisions first.</p>
-      <div class="actions"><button type="button" class="button">${linkLabel}</button></div>
+      <div class="actions"><button type="button" class="button" data-focus-key="${focusKey}">${linkLabel}</button></div>
     </div>`);
 
     popover.querySelector('button')!.addEventListener('click', () => {
       this.close();
 
-      if (!nothingDecided && firstOpen) act([{ type: 'focusDecision', decision: firstOpen.id }, { type: 'setPhase', phase: 'decide' }]);
+      if (firstOpen) act([{ type: 'focusDecision', decision: firstOpen.id }, { type: 'setPhase', phase: 'decide' }]);
       else this.request('decide', board, act);
     });
 
