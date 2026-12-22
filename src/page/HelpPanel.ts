@@ -12,8 +12,8 @@ const SECTIONS: Record<Phase, KeySection[]> = {
     ['Graph', [[['Type'], 'Find a balloon'], [['Shift'], 'Click to select two'], [['W'], 'Fit to view'], [['Q'], 'Open or fold the lists'], [['Z'], 'Undo']]],
   ],
   model:  [['Modelling', [[['Tab'], 'Indent the code'], [['Shift', 'Tab'], 'Take the indent off'], [['⌘', 'Enter'], 'Model what is said'], [['Esc'], 'Leave a field'], [['Z'], 'Undo, outside a field']]]],
-  decide: [['Deciding', [[['Click'], 'Choose an option, again to undo'], [['Tab'], 'Type your remark or answer'], [['Enter'], 'Next: send and go on'], [['Shift', 'Enter'], 'New line in the remark']]]],
-  plan:   [['The plan', [[['+'], 'Comment on the part under the pointer'], [['Enter'], 'Send the comment'], [['Click'], 'Open a #D or #R citation']]]],
+  decide: [['Deciding', [[['Click'], 'Choose an option, again to undo'], [['Tab'], 'Type your remark or answer'], [['Enter'], 'Next: send and go on'], [['Shift', 'Enter'], 'New line in the remark'], [['Z'], 'Undo, outside a field']]]],
+  plan:   [['The plan', [[['+'], 'Comment on the part under the pointer'], [['Enter'], 'Send the comment'], [['Click'], 'Open a #D or #R citation'], [['Z'], 'Undo, outside a field']]]],
 };
 
 function everywhere(phases: Phase[]): KeySection {

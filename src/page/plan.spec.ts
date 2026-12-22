@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { citationPopoverMarkup, planDecisionsMarkup } from './plan.ts';
+import { citationPopoverMarkup, planDecisionsMarkup, strayCommentsMarkup } from './plan.ts';
 import { exampleDecision, exampleOption } from './testing/ExampleDecision.ts';
 import { HOSTILE_TEXT, hostileTextIsLive } from './testing/HostileText.ts';
 
@@ -15,5 +15,14 @@ describe('the markup beside the plan', () => {
     const decision = exampleDecision(HOSTILE_TEXT, { options: [exampleOption(HOSTILE_TEXT)], answer: { optionKey: HOSTILE_TEXT, text: null } });
 
     expect(hostileTextIsLive(citationPopoverMarkup(decision))).toBe(false);
+  });
+
+  test('shows a comment whose text is gone with that text, and escapes both', () => {
+    const comment = { id: 'C1', blockIndex: 0, excerpt: 'Costs', text: 'Too high', revision: 1 };
+
+    expect(strayCommentsMarkup([])).toBe('');
+    expect(strayCommentsMarkup([comment])).toContain('Costs');
+    expect(strayCommentsMarkup([comment])).toContain('Too high');
+    expect(hostileTextIsLive(strayCommentsMarkup([{ ...comment, excerpt: HOSTILE_TEXT, text: HOSTILE_TEXT }]))).toBe(false);
   });
 });

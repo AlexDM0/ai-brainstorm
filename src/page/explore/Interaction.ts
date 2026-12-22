@@ -1,4 +1,6 @@
 import type { Board, HoldingPlace, Idea } from '../../shared/board.ts';
+import { finishedResearchOn } from './GraphContent.ts';
+import { NodeIdUtil } from './utils/NodeIdUtil.ts';
 
 const MERGE_SIZE = 2;
 
@@ -55,7 +57,7 @@ function dependentIdsOf(ideaId: string, board: Board): string[] {
 /** Lets go of what a new board no longer has in the place where User was pointing at it, and asks about a cut as it is now. */
 export function interactionOn(board: Board, interaction: Interaction, nodeIdOf: (idea: Idea) => string | null): Interaction {
   const placeOf = new Map(board.ideas.map((idea) => [idea.id, idea.place]));
-  const nodeIds = new Set(board.ideas.map(nodeIdOf));
+  const nodeIds = new Set([...board.ideas.map(nodeIdOf), ...finishedResearchOn(board).map(({ id }) => NodeIdUtil.ofResearch(id))]);
   const { hoveredNodeId, hoveredArrivalId, hoveredRowId, selectedNodeIds, pendingCut } = interaction;
   const rowPlace = placeOf.get(hoveredRowId ?? '');
 

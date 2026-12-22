@@ -1,4 +1,4 @@
-import type { Action, ActionResult, Board, UndoResult } from '../shared/board.ts';
+import type { Action, ActionResult, Board, UndoResult, UserPreferences } from '../shared/board.ts';
 
 export type LiveBoard = Board & { canUndo: boolean };
 
@@ -9,7 +9,7 @@ const BAD_REQUEST_STATUS = 400;
 /** The server read the actions and turned them down, so sending the same ones again cannot help. */
 export class ActionRefusedError extends Error {}
 
-async function postJson<Answer extends ActionResult>(path: string, serializedBody: string, outlivesPage = false): Promise<Answer> {
+async function postJson<Answer extends object>(path: string, serializedBody: string, outlivesPage = false): Promise<Answer> {
   const response = await fetch(path, {
     method:    'POST',
     headers:   { 'Content-Type': 'application/json' },
@@ -43,6 +43,19 @@ export async function readBoard(): Promise<LiveBoard> {
   const board: LiveBoard = await response.json();
 
   return board;
+}
+
+export async function readPreferences(): Promise<UserPreferences> {
+  const response = await fetch('/api/preferences');
+
+  if (!response.ok) throw new Error(`Request failed with ${response.status}`);
+  const preferences: UserPreferences = await response.json();
+
+  return preferences;
+}
+
+export function savePreferences(preferences: UserPreferences): Promise<UserPreferences> {
+  return postJson('/api/preferences', JSON.stringify(preferences));
 }
 
 /** Calls `onBoard` with the whole board on connect and after every change; EventSource reconnects by itself. */

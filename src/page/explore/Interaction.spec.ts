@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { interactionOn, pendingCutOf, selectionAfterClick, untouchedInteraction } from './Interaction.ts';
-import { exampleBoard, exampleIdea, exampleLink } from './testing/ExampleBoard.ts';
+import { exampleBoard, exampleIdea, exampleLink, exampleResearch } from './testing/ExampleBoard.ts';
 
 /** Keys act on what is hovered or selected, so nothing may stay so that a new board no longer has in that place. */
 
@@ -74,5 +74,14 @@ describe('interactionOn', () => {
 
     expect(interactionOn(board, touched, () => 'cluster:cost').hoveredNodeId).toBeNull();
     expect(interactionOn(board, { ...touched, hoveredNodeId: 'cluster:cost' }, () => 'cluster:cost').hoveredNodeId).toBe('cluster:cost');
+  });
+
+  test('keeps the pointer on a research balloon as long as the graph shows it', () => {
+    const hovering = { ...untouchedInteraction(), hoveredNodeId: 'research:R1' };
+    const hoveredWith = (research: ReturnType<typeof exampleResearch>[]) => interactionOn(exampleBoard({ ideas, research }), hovering, ({ id }) => id).hoveredNodeId;
+
+    expect(hoveredWith([exampleResearch('R1')])).toBe('research:R1');
+    expect(hoveredWith([exampleResearch('R1', { state: 'running' })])).toBeNull();
+    expect(hoveredWith([exampleResearch('R2')])).toBeNull();
   });
 });

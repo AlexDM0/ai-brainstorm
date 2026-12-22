@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { answerDraftKeys, decisionCardMarkup, decisionRowMarkup, hasUnsentAnswer, optionCard } from './decide.ts';
+import { answerDraftKeys, decisionCardMarkup, decisionRowMarkup, hasUnsentAnswer, optionCard, undecidedMarkup } from './decide.ts';
 import { Drafts } from './Drafts.ts';
 import { exampleBoard } from './explore/testing/ExampleBoard.ts';
 import { exampleDecision, exampleOption } from './testing/ExampleDecision.ts';
@@ -37,6 +37,34 @@ describe('the markup of a decision', () => {
     const decision = exampleDecision('D1', { illustration: '<svg></svg></div>' });
 
     expect(decisionCardMarkup(exampleBoard({ decisions: [decision] }), decision)).toContain('<div class="illustration"></div>');
+  });
+});
+
+describe('undecidedMarkup', () => {
+  const decisions = [exampleDecision('D1', { state: 'proposed', title: 'Who may see it?' })];
+
+  test('says that there are no decisions only when there are none', () => {
+    expect(undecidedMarkup(exampleBoard({}))).toContain('No decisions yet');
+    expect(undecidedMarkup(exampleBoard({ decisions }))).not.toContain('No decisions yet');
+  });
+
+  test('shows the decisions that are there, with a button to start deciding', () => {
+    const markup = undecidedMarkup(exampleBoard({ decisions }));
+
+    expect(markup).toContain('Who may see it?');
+    expect(markup).toContain('data-action="start"');
+  });
+
+  test('shows them without that button while Claude drafts the list, since Claude can send no list once deciding has started', () => {
+    const markup = undecidedMarkup(exampleBoard({ decisions, decisionListRequested: true }));
+
+    expect(markup).toContain('Claude is drafting the decisions');
+    expect(markup).toContain('Who may see it?');
+    expect(markup).not.toContain('data-action="start"');
+  });
+
+  test('escapes the decisions', () => {
+    expect(hostileTextIsLive(undecidedMarkup(exampleBoard({ decisions: [exampleDecision(HOSTILE_TEXT)] })))).toBe(false);
   });
 });
 

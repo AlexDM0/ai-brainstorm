@@ -1,9 +1,18 @@
-import type { Action, Board, Phase } from '../shared/board.ts';
+import type { Action, Board, Decision, Phase } from '../shared/board.ts';
+import { planIsBeingWritten } from './GoToPlan.ts';
 import { escapeHtml, htmlElement } from './markup.ts';
 
 type Act = (actions: Action[]) => void;
 
 const handledStates = new Set(['decided', 'dropped', 'parked']);
+
+export function whatComesBeforePlan(board: Board, open: Decision[]): string {
+  if (board.decisions.length === 0) return 'No decisions have been made yet.';
+
+  if (!board.decisionsStarted) return 'Deciding has not started yet.';
+
+  return `${open.length} ${open.length === 1 ? 'decision is' : 'decisions are'} still open.`;
+}
 
 /**
  * Decide and Plan open only when they have something to show. Until then, the tab shows a small popover under itself
@@ -29,15 +38,20 @@ export class PhaseGate {
 
   /** Switches to the phase when it can be shown; otherwise opens the popover under its tab. */
   request(phase: Phase, board: Board, act: Act): void {
+    if (!this.openWhenBlocked(phase, board, act)) act([{ type: 'setPhase', phase }]);
+  }
+
+  /** Refreshes an open popover, which goes away once its phase can be shown. */
+  refresh(board: Board, act: Act): void {
+    if (this.popover) this.openWhenBlocked(this.popover.dataset.phase === 'plan' ? 'plan' : 'decide', board, act);
+  }
+
+  /** Gives whether the phase has to wait; the popover under its tab then says for what. */
+  private openWhenBlocked(phase: Phase, board: Board, act: Act): boolean {
     this.close();
     const blocked = phase === 'decide' ? this.decideBlocked(board, act) : phase === 'plan' ? this.planBlocked(board, act) : null;
 
-    if (!blocked) {
-      act([{ type: 'setPhase', phase }]);
-
-      return;
-    }
-
+    if (!blocked) return false;
     const tab = document.querySelector<HTMLElement>(`.phase[data-phase="${phase}"]`);
     const bounds = tab?.getBoundingClientRect();
 
@@ -45,19 +59,8 @@ export class PhaseGate {
     blocked.style.right = `${Math.max(window.innerWidth - (bounds?.right ?? window.innerWidth - 24), 12)}px`;
     document.body.append(blocked);
     this.popover = blocked;
-  }
 
-  /** Refreshes an open popover, so the waiting state turns into the list the moment Claude sends it. */
-  refresh(board: Board, act: Act): void {
-    if (!this.popover) return;
-    const phase = this.popover.dataset.phase === 'plan' ? 'plan' : 'decide';
-
-    this.close();
-
-    if (phase === 'decide' && board.decisions.length > 0) return;
-
-    if (phase === 'plan' && board.plan) return;
-    this.request(phase, board, act);
+    return true;
   }
 
   private decideBlocked(board: Board, act: Act): HTMLElement | null {
@@ -89,11 +92,9 @@ export class PhaseGate {
   }
 
   private planBlocked(board: Board, act: Act): HTMLElement | null {
-    if (board.plan) return null;
+    if (board.plan || planIsBeingWritten(board)) return null;
     const open = board.decisions.filter((decision) => !handledStates.has(decision.state));
     const nothingDecided = !board.decisionsStarted || board.decisions.length === 0;
-
-    if (board.planRequested) return null;
 
     if (!nothingDecided && open.length === 0) {
       const popover = htmlElement(`<div class="popover compact phase-popover" data-phase="plan" role="dialog">
@@ -111,16 +112,11 @@ export class PhaseGate {
     }
 
     const firstOpen = open[0];
-
-    const reason = nothingDecided
-      ? 'No decisions have been made yet.'
-      : `${open.length} ${open.length === 1 ? 'decision is' : 'decisions are'} still open.`;
-
     const linkLabel = !nothingDecided && firstOpen ? `${escapeHtml(firstOpen.id)} · ${escapeHtml(firstOpen.title)}` : 'Go to Decide';
 
     const popover = htmlElement(`<div class="popover compact phase-popover" data-phase="plan" role="dialog">
       <h3>Not available yet</h3>
-      <p>${reason} Settle the decisions first.</p>
+      <p>${whatComesBeforePlan(board, open)} Settle the decisions first.</p>
       <div class="actions"><button type="button" class="button">${linkLabel}</button></div>
     </div>`);
 

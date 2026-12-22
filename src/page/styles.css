@@ -318,6 +318,7 @@ body[data-phase="decide"] .legend { display: none; }
 }
 .phase-title { margin: 0; font: 400 var(--fs-section) / var(--line-height-section) var(--font-display); }
 .phase-footer { display: flex; justify-content: flex-end; gap: 8px; }
+.undecided ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: var(--fs-lead); }
 .phase-empty, .proposal-empty { color: var(--ink-muted); }
 .muted { color: var(--ink-muted); }
 .button:disabled { opacity: 0.5; cursor: default; }

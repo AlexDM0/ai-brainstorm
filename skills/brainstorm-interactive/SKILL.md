@@ -220,6 +220,9 @@ phase, by tab or in words; when User says to start deciding and the board is not
   brainstorm: keep them in the background and write them into the plan as part of its text, not as a list. Send it
   with `proposeDecisions`: deciding starts at once, with the first point in focus. Unlike brainstorm, there is no
   correction pass first; a point framed wrong is reworded, split or dropped when User says so on reaching it.
+  Points that you add with `addDecision` before you send the list show in Decide with a button "Start deciding". When
+  User presses it, deciding starts without your list, and the server refuses `proposeDecisions`: add the other points
+  with `addDecision`.
 - **Dependencies.** Give every point its `dependsOn`: the points whose answer could change it. An answer marks those
   downstream points for a recheck, so a missing link is a knock-on effect nobody checks. A list is numbered from `D1`, or
   on from the highest number used before; when the server refuses a number that is not on the list, it says which
@@ -258,7 +261,8 @@ run the review (`startReview`, then `completeReview`, target `plan`), rewrite in
 end with `setPlanProgress` null. Fold the working assumptions into the text, not as a list.
 
 User comments on parts of the plan from the page; each comment arrives as a watcher line (`commented on the plan (C1)
-at "…": …`) and shows under its block with a spinner. Answer it by rewriting the plan in place (`setPlan`, plus
+at "…": …`) and shows under its block with a spinner. When a rewrite removes the quoted text, the comment shows above
+the plan until you resolve it. Answer it by rewriting the plan in place (`setPlan`, plus
 `plan.md` and a line in `history.md`), then `resolvePlanComment` so it disappears. If the comment opens a question
 instead, say so in the chat and leave it open. The quoted text can be from before your last rewrite, because User keeps
 typing while the plan changes. Cite decisions as `#D3` next to the

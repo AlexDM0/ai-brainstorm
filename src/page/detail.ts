@@ -2,6 +2,7 @@ import type { Board, Idea, LinkKind } from '../shared/board.ts';
 import { type OpenDetail, type Side, type Span, detailSide } from './DetailPlacement.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
 import { researchCard } from './ResearchCard.ts';
+import { ResearchDisclosures } from './ResearchDisclosures.ts';
 
 const outgoing: Record<LinkKind, string> = { buildsOn: 'Builds on', pullsAgainst: 'Pulls against', alternativeTo: 'An alternative to' };
 const incoming: Record<LinkKind, string> = { buildsOn: 'Built on by', pullsAgainst: 'Pulls against', alternativeTo: 'An alternative to' };
@@ -12,6 +13,7 @@ const incoming: Record<LinkKind, string> = { buildsOn: 'Built on by', pullsAgain
  */
 export class DetailPanel {
   private readonly element: HTMLElement;
+  private readonly disclosures = new ResearchDisclosures();
   private ideaId:           string | null = null;
   private side:             Side = 'right';
 
@@ -77,7 +79,7 @@ export class DetailPanel {
     if (relations) this.element.append(htmlElement(`<section class="detail-relations"><h3>Relations</h3>${relations}</section>`));
 
     if (research.length) {
-      this.element.append(htmlElement(`<h3 class="card-section-title">${icon('search', 12)} Research</h3>`), ...research.map((item) => researchCard(item, board)));
+      this.element.append(htmlElement(`<h3 class="card-section-title">${icon('search', 12)} Research</h3>`), ...research.map((item) => researchCard(item, board, this.disclosures)));
     }
 
     if (!idea.source && !relations && !research.length) this.element.append(htmlElement(`<p class="muted">Nothing more is known about this idea yet.</p>`));

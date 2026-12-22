@@ -210,14 +210,21 @@ as one balloon, only on the page and not on the board; a click on one zooms in t
 another in the row takes its place. The holding lists sit folded in
 the top-right corner; click them or press `Q` to open them. The legend opens from the button beside them. `1` `2` `3`
 switch to Explore, Decide and Plan, or `1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started;
-in Decide, `Tab` types in Other.
+the number of the page in view does nothing. In Decide, `Tab` types in Other when nothing on the page has the focus; from an
+option, a button or a field it moves on as in any page. `Z` undoes in Model, Decide and Plan too, outside a text field.
 
 `Enter` presses the button that has the focus. When the page asks about a cut and no button has it, `Enter` confirms the cut.
 
 An answer or a comment on the plan stays on the page, with its text and choice, until the server took it: a change of the
 board or a failed request does not remove it. An answer that is not sent yet stays below the outcome when Claude settles its
-decision. A comment stays with its block when the plan moves around it. An unticked assumption stays unticked; when Claude
-replaces its text, each new assumption in the list starts unticked.
+decision. A comment stays with its block when the plan moves around it; a sent comment whose text a rewrite took out shows
+above the plan, with that text. An unticked assumption stays unticked; when Claude replaces its text, each new assumption in
+the list starts unticked. "Full research" stays open or closed as it was left. A theme that cannot be saved holds until the
+page is closed, and a message says so.
+
+Decisions that Claude adds before deciding starts are listed in Decide, with a button Start deciding (`startDeciding`). While
+Claude drafts the list the button is away. Go to Plan asks for a plan once: while Claude writes it, the button only shows the
+Plan page.
 
 ### The Model step
 

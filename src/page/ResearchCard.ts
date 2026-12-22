@@ -1,6 +1,7 @@
 import type { Board, Research, ResearchSource, Review } from '../shared/board.ts';
 import { markdownMarkup } from './MarkdownMarkup.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
+import type { ResearchDisclosures } from './ResearchDisclosures.ts';
 import { AddressUtil } from './utils/AddressUtil.ts';
 
 /**
@@ -19,9 +20,14 @@ function sourceMarkup({ title, url }: ResearchSource): string {
   return AddressUtil.isSafeLink(url) ? `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(title)}</a>` : escapeHtml(title);
 }
 
-/** One research item: the question, a one-line summary, and the full findings and sources behind a disclosure. */
-export function researchCard(research: Research, board: Board, open = false): HTMLElement {
-  return htmlElement(researchCardMarkup(research, board, open));
+/** One research item: the question, a one-line summary, and the full findings and sources behind a disclosure, which stays as User left it. */
+export function researchCard(research: Research, board: Board, disclosures: ResearchDisclosures, isOpenAtFirst = false): HTMLElement {
+  const card = htmlElement(researchCardMarkup(research, board, disclosures.isOpen(research.id, isOpenAtFirst)));
+  const fullResearch = card.querySelector('details');
+
+  fullResearch?.addEventListener('toggle', () => disclosures.setOpen(research.id, fullResearch.open));
+
+  return card;
 }
 
 export function researchCardMarkup(research: Research, board: Board, open = false): string {

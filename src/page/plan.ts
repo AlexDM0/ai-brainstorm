@@ -1,9 +1,10 @@
-import type { Decision } from '../shared/board.ts';
+import type { Decision, PlanComment } from '../shared/board.ts';
 import type { CommentDraft } from './CommentDrafts.ts';
 import { focusField, renderAroundFocus } from './FieldFocus.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
 import type { PhaseContext } from './PhaseContext.ts';
 import { citedPlanMarkup } from './PlanCitations.ts';
+import { excerptOf, planCommentPlaces } from './PlanCommentPlaces.ts';
 import { reviewMark } from './ResearchCard.ts';
 
 const endingChoices = ['Keep it here', 'Move it into a project’s docs', 'Hand it to a build session'];
@@ -67,23 +68,34 @@ export function planDecisionsMarkup(decisions: Decision[]): string {
   </aside>`;
 }
 
-const commentableBlocks = 'h1, h2, h3, p, li, tr';
+/** The comments whose text is not in the plan any more, each with that text. */
+export function strayCommentsMarkup(comments: PlanComment[]): string {
+  if (comments.length === 0) return '';
+
+  return `<section class="stray-comments" aria-label="Comments on text that is no longer in the plan">${comments.map(({ excerpt, text }) => `<p class="plan-comment" role="status"><span class="spinner small" aria-hidden="true"></span><span><span class="muted">On “${escapeHtml(excerpt)}”:</span> ${escapeHtml(text)}</span></p>`).join('')}</section>`;
+}
+
+const commentableBlocks ='h1, h2, h3, p, li, tr';
 
 /**
  * Lets the owner pin a comment to one block of the plan. Open comments show under their block with a spinner; each one
- * wakes Claude, who rewrites the plan in place and resolves it, after which it disappears.
+ * wakes Claude, who rewrites the plan in place and resolves it, after which it disappears. One whose text a rewrite took
+ * out shows above the plan.
  */
 function addCommenting(body: HTMLElement, context: PhaseContext, focusDraft: (draftKey: string) => void): void {
-  const comments = context.board.plan?.comments ?? [];
   const blocks = [...body.querySelectorAll<HTMLElement>(commentableBlocks)].filter((block) => !block.closest('li li'));
-  const excerpts = blocks.map((block) => (block.textContent ?? '').trim().slice(0, 160));
+  const blockTexts = blocks.map((block) => block.textContent ?? '');
+  const excerpts = blockTexts.map(excerptOf);
   const anchors = blocks.map((block) => (block.tagName === 'TR' ? block.lastElementChild ?? block : block));
+  const placedComments = planCommentPlaces(context.board.plan?.comments ?? [], blockTexts);
+
+  body.insertAdjacentHTML('beforebegin', strayCommentsMarkup(placedComments.flatMap(({ comment, blockIndex }) => (blockIndex === null ? [comment] : []))));
 
   blocks.forEach((block, index) => {
     block.classList.add('commentable');
     const anchor = anchors[index]!;
 
-    for (const comment of comments.filter((candidate) => candidate.blockIndex === index)) {
+    for (const { comment } of placedComments.filter(({ blockIndex }) => blockIndex === index)) {
       anchor.append(htmlElement(`<span class="plan-comment" role="status"><span class="spinner small" aria-hidden="true"></span>${escapeHtml(comment.text)}</span>`));
     }
 

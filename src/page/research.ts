@@ -1,10 +1,12 @@
 import type { Board } from '../shared/board.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
 import { researchCard } from './ResearchCard.ts';
+import { ResearchDisclosures } from './ResearchDisclosures.ts';
 
 /** A panel on the right that shows research items; it stays open while Claude fills them in. */
 export class ResearchPanel {
   private readonly element: HTMLElement;
+  private readonly disclosures = new ResearchDisclosures();
   private shownIds:         string[] = [];
 
   constructor() {
@@ -18,6 +20,7 @@ export class ResearchPanel {
 
   show(researchIds: string[], board: Board): void {
     this.shownIds = researchIds;
+    this.disclosures.forget();
     this.render(board);
   }
 
@@ -33,7 +36,7 @@ export class ResearchPanel {
     this.element.hidden = items.length === 0;
     this.element.replaceChildren(
       htmlElement(`<header class="research-panel-header"><h2>Research</h2><button type="button" class="close-button" aria-label="Close">${icon('close', 16)}</button></header>`),
-      ...items.map((item) => researchCard(item, board, items.length === 1)),
+      ...items.map((item) => researchCard(item, board, this.disclosures, items.length === 1)),
     );
     this.element.querySelector('.close-button')!.addEventListener('click', () => this.close());
   }

@@ -9,6 +9,7 @@ import {
 import type { Drafts } from './Drafts.ts';
 import { renderAroundFocus } from './FieldFocus.ts';
 import { focusedDecision } from './FocusedDecision.ts';
+import { goToPlan } from './GoToPlan.ts';
 import { illustrationContent } from './IllustrationContent.ts';
 import { authorDot, escapeHtml, htmlElement, icon, keyCap, partOf } from './markup.ts';
 import type { PhaseContext } from './PhaseContext.ts';
@@ -28,19 +29,37 @@ const stateMarks: Record<Decision['state'], { label: string; className: string }
 };
 
 export function renderDecide(container: HTMLElement, context: PhaseContext): void {
-  renderAroundFocus(container, () => container.replaceChildren(context.board.decisionsStarted ? buildDeciding(context) : buildWaiting(context)));
+  renderAroundFocus(container, () => container.replaceChildren(context.board.decisionsStarted ? buildDeciding(context) : buildUndecided(context)));
 }
 
-export function focusOtherAnswer(container: HTMLElement): void {
-  container.querySelector<HTMLTextAreaElement>('.other-answer textarea')?.focus();
+/** None when the point in view is settled, or when no point is in view. */
+export function otherAnswerField(container: HTMLElement): HTMLTextAreaElement | null {
+  return container.querySelector<HTMLTextAreaElement>('.other-answer textarea');
 }
 
-// ——— Before the list arrives ———
+// ——— Before deciding starts ———
 
-function buildWaiting(context: PhaseContext): HTMLElement {
-  return context.board.decisionListRequested
-    ? htmlElement(`<section class="phase-card"><p class="drafting" role="status"><span class="spinner" aria-hidden="true"></span><span>Claude is drafting the decisions.</span></p></section>`)
-    : htmlElement(`<section class="phase-card"><p class="phase-empty">No decisions yet.</p></section>`);
+function buildUndecided(context: PhaseContext): HTMLElement {
+  const card = htmlElement(undecidedMarkup(context.board));
+
+  card.querySelector('[data-action="start"]')?.addEventListener('click', () => context.act([{ type: 'startDeciding' }]));
+
+  return card;
+}
+
+/** Claude can add decisions before it sends the list. While it drafts that list deciding cannot start, or the board would refuse the list. */
+export function undecidedMarkup({ decisions, decisionListRequested }: Board): string {
+  const drafting = decisionListRequested
+    ? '<p class="drafting" role="status"><span class="spinner" aria-hidden="true"></span><span>Claude is drafting the decisions.</span></p>'
+    : '';
+
+  if (decisions.length === 0) return `<section class="phase-card">${drafting || '<p class="phase-empty">No decisions yet.</p>'}</section>`;
+
+  return `<section class="phase-card undecided">
+    ${drafting || '<h2 class="phase-title">Deciding has not started yet</h2>'}
+    <ul>${decisions.map((decision) => `<li><span class="decision-number">${escapeHtml(decision.id)}</span> ${escapeHtml(decision.title)}</li>`).join('')}</ul>
+    ${drafting ? '' : '<footer class="phase-footer"><button type="button" class="button primary" data-action="start">Start deciding</button></footer>'}
+  </section>`;
 }
 
 // ——— Deciding ———
@@ -106,10 +125,13 @@ function buildAllHandled(context: PhaseContext): HTMLElement {
     <footer class="phase-footer"><button type="button" class="button primary">Go to Plan</button></footer>
   </section>`);
 
-  // With no plan yet, the button asks Claude to write one; the Plan page then shows its progress as it goes.
-  banner.querySelector('button')!.addEventListener('click', () =>
-    context.act([context.board.plan ? { type: 'setPhase', phase: 'plan' } : { type: 'requestPlan' }]),
-  );
+  const button = banner.querySelector('button')!;
+
+  button.addEventListener('click', () => {
+    // A second click can come before the board tells that the plan was asked for.
+    button.disabled = true;
+    context.act([goToPlan(context.board)]);
+  });
 
   return banner;
 }
@@ -162,7 +184,7 @@ function buildDecisionCard(context: PhaseContext, decision: Decision): HTMLEleme
   if (research.length) {
     const slot = card.querySelector('.research-slot')!;
 
-    slot.append(htmlElement(`<h3 class="card-section-title">${icon('search', 12)} Research</h3>`), ...research.map((item) => researchCard(item, board)));
+    slot.append(htmlElement(`<h3 class="card-section-title">${icon('search', 12)} Research</h3>`), ...research.map((item) => researchCard(item, board, context.researchDisclosures)));
   }
 
   const answerSlot = card.querySelector('.answer-slot')!;

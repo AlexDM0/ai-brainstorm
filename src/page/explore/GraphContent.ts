@@ -30,9 +30,14 @@ export function nodeIdOfIdea(idea: Idea, clusters: Cluster[], everyClusterIsFold
   return cluster && (cluster.folded || everyClusterIsFolded) ? NodeIdUtil.ofCluster(cluster.id) : idea.id;
 }
 
+/** The research that has a balloon. */
+export function finishedResearchOn(board: Board): Research[] {
+  return board.research.filter((item) => item.state === 'done');
+}
+
 export function graphContent(board: Board, everyClusterIsFolded: boolean): GraphContent {
   const ideas = board.ideas.filter((idea) => idea.place === 'board');
-  const finishedResearch = board.research.filter((item) => item.state === 'done');
+  const finishedResearch = finishedResearchOn(board);
   const nodeIds = new Map<string, string>();
 
   for (const idea of ideas) nodeIds.set(idea.id, nodeIdOfIdea(idea, board.clusters, everyClusterIsFolded) ?? idea.id);

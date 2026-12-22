@@ -3,27 +3,29 @@ import { ActionSender } from './ActionSender.ts';
 import { type LiveBoard, followBoard } from './api.ts';
 import { AssumptionTicks } from './AssumptionTicks.ts';
 import { CommentDrafts } from './CommentDrafts.ts';
-import { focusOtherAnswer, renderDecide } from './decide.ts';
+import { otherAnswerField, renderDecide } from './decide.ts';
 import { DetailPanel } from './detail.ts';
 import { Drafts } from './Drafts.ts';
 import { ExploreView } from './explore/ExploreView.ts';
 import { HelpPanel } from './HelpPanel.ts';
 import { partOf } from './markup.ts';
 import { ModelView } from './model/ModelView.ts';
+import { type PageCommand, pageCommandFor } from './PageKeys.ts';
 import type { PhaseContext } from './PhaseContext.ts';
 import { PhaseGate } from './phaseGate.ts';
 import { PhaseTabs, visiblePhases } from './PhaseTabs.ts';
 import { renderPlan } from './plan.ts';
 import { ResearchPanel } from './research.ts';
+import { ResearchDisclosures } from './ResearchDisclosures.ts';
 import { mountThemeControl } from './theme.ts';
 import { Toasts } from './Toasts.ts';
 
-const FIELDS = 'input, textarea, [contenteditable="true"]';
+const TEXT_FIELDS = 'input:not([type="checkbox"]), textarea, [contenteditable="true"]';
 
 let board: LiveBoard | null = null;
 
-/** What User typed or ticked in Decide and Plan but has not sent yet. */
-const unsent = { drafts: new Drafts(), assumptionTicks: new AssumptionTicks(), commentDrafts: new CommentDrafts() };
+/** What User typed, ticked or opened in Decide and Plan, which the board does not know. */
+const outlivesRender = { drafts: new Drafts(), assumptionTicks: new AssumptionTicks(), commentDrafts: new CommentDrafts(), researchDisclosures: new ResearchDisclosures() };
 
 const connectionNote = partOf(document, '#connection');
 const topic = partOf(document, '#topic');
@@ -52,7 +54,7 @@ const exploreView = new ExploreView({
   rerenderPage:    render,
 });
 
-mountThemeControl(partOf(document, '#theme-slot'));
+mountThemeControl(partOf(document, '#theme-slot'), (message) => toasts.showFailure(message));
 
 helpPanel.render('explore', visiblePhases(false));
 
@@ -99,7 +101,7 @@ function renderPhase(shown: LiveBoard): void {
 }
 
 function renderDecideOrPlan(shown: LiveBoard): void {
-  const context: PhaseContext = { board: shown, act, ...unsent, showResearch, rerender: () => board && renderDecideOrPlan(board) };
+  const context: PhaseContext = { board: shown, act, ...outlivesRender,showResearch, rerender: () => board && renderDecideOrPlan(board) };
 
   if (shown.phase === 'decide') renderDecide(decideView, context);
 
@@ -119,36 +121,35 @@ async function requestPhase(phase: Phase): Promise<void> {
 // ——— Keys ———
 
 function handleKey(event: KeyboardEvent): void {
-  if (event.target instanceof Element && event.target.closest(FIELDS)) return;
+  if (event.target instanceof Element && event.target.closest(TEXT_FIELDS)) return;
 
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  const pageAction = pageActionFor(event);
 
-  if (pageAction) {
+  const command = pageCommandFor(event, {
+    board,
+    isAsking:         modelView.isAsking(),
+    focusIsOnPage:    document.activeElement === null || document.activeElement === document.body,
+    otherAnswerShows: otherAnswerField(decideView) !== null,
+  });
+
+  if (command) {
     event.preventDefault();
-    pageAction();
+    perform(command);
   } else if (board?.phase === 'explore' && !modelView.isAsking()) {
     // The graph's keys belong to Explore; elsewhere they would act on a graph that is not on screen.
     exploreView.handleKey(event);
   }
 }
 
-/** What a key does on every page, or on the one in view when that is not Explore. */
-function pageActionFor({ key, shiftKey }: KeyboardEvent): (() => void) | null {
-  if (key === '?' || key === '`') return () => helpPanel.toggle();
-
-  if (key === 'Escape') return backOut;
-
-  if (!board || modelView.isAsking()) return null;
-  const chosenPhase = visiblePhases(board.modelStarted)[Number(key) - 1];
-
-  if (chosenPhase && chosenPhase !== board.phase) return () => void requestPhase(chosenPhase);
-
-  if (board.phase === 'model' && key.toLowerCase() === 'z') return undo;
-
-  if (board.phase === 'decide' && board.decisionsStarted && key === 'Tab' && !shiftKey) return () => focusOtherAnswer(decideView);
-
-  return null;
+function perform(command: PageCommand): void {
+  switch (command.kind) {
+    case 'toggleHelp': return helpPanel.toggle();
+    case 'backOut': return backOut();
+    case 'showPhase': return void requestPhase(command.phase);
+    case 'undo': return undo();
+    case 'typeOtherAnswer': return otherAnswerField(decideView)?.focus();
+    case 'doNothing': return;
+  }
 }
 
 /** Closes what lies on top first. */
