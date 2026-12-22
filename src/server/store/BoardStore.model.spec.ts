@@ -498,14 +498,15 @@ describe('a model that one side deletes and the other side changed', () => {
   });
 
   test('gives its field to no model that was there already, also after a restart', () => {
-    const twin = goal.replace('Goal', 'Twin');
-    type(`${changedGoal}\n\n${changedGoal.replace('Goal', 'Twin').replace('Date', 'number')}`);
-    propose(`${goal}\n\n${changedGoal.replace('Goal', 'Twin').replace('Date', 'number')}`);
-    type(twin);
+    const note = 'interface Note {\n  id: string\n  text: string\n}';
+    const stage = note.replace('Note', 'Stage');
+    type(`${note.replace('\n}', '\n  due: Date\n}')}\n\n${stage.replace('  id: string\n', '')}`);
+    propose(`${note}\n\n${stage.replace('  id: string\n', '')}`);
+    type(stage);
     store = new BoardStore(boardFile(), 'Example topic');
     store.apply([{ type: 'undoSketchChange', change: 'M1' }], 'owner');
 
-    expect(sketch().source).toBe(twin);
+    expect(sketch().source).toBe(stage);
   });
 });
 
