@@ -234,14 +234,18 @@ data first". Its tab stays from then on.
 - **Sketches**, on the left: every sketch with its models, New sketch, and Compare, which shows them all side by side. The
   name above a sketch can be changed in place; Duplicate copies it. A sketch can be removed only through the API.
 - **Code**: the source, coloured and checked while typing. Notes beside a line say what is wrong, with a button that fixes
-  it where there is one obvious fix; a type that is not modelled yet is a hint, with a button that adds it. A plain sentence
-  typed between the code is no error: "Model this" sends it to Claude and takes the line out.
+  it where there is an obvious fix; a type that is not modelled yet is a hint, with a button that adds it, and one that
+  looks like a known type gets a button for each: use that type, or add this one. A plain sentence typed between the code is
+  no error: "Model this" sends it to Claude and takes the line out. In an `enum`, names with commas between them
+  (`Red, Green, Blue`) are its entries, not a sentence.
 - **Map**: the same sketch as cards with lines for the references. Models of other sketches show as dashed cards. A click on
   a card selects it, so that what is said next is about that model.
 - **Changes**: "Say or write a change" takes typed or dictated words, for which any dictation tool will do. Claude's
-  answer is marked in the code and on the map until the owner presses Keep or Undo.
+  answer is marked in the code and on the map until the owner presses Keep or Undo. Until then it also lists each field that
+  came or went, `Run.source.kind: string` for one in a nested object, and a whole model as its name and number of fields. A
+  field that only moved within its model is not listed.
 - **References**: a model in another sketch is always written with the name of that sketch, `LearningLoop.Lesson`. A bare name
-  that exists only elsewhere gets a button that completes it.
+  that exists only elsewhere gets a button that completes it, one for each sketch that has it.
 - **On to Decide**: Draft the decisions lists every open point (`?`) first; the ones left checked go along.
 
 `Tab` indents and `Shift` `Tab` takes the indent off, `Cmd` or `Ctrl` with `Enter` sends what is said, `Esc` leaves a field,

@@ -10,4 +10,6 @@ export { locateAddedLines, revertLines } from './RevertLines.ts';
 
 export { mergeSources } from './MergeSources.ts';
 
+export { SourceLineUtil } from './utils/SourceLineUtil.ts';
+
 export { withLineFeeds } from './WithLineFeeds.ts';
