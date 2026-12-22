@@ -2,19 +2,19 @@ import type { Issue, NamedSource, OpenPoint, ParsedSketch, SketchName, Token } f
 import { VOCABULARY } from './constants/Vocabulary.ts';
 import { resolveReferences, resolveSketchReferences } from './ResolveReferences.ts';
 import { SketchReader } from './SketchReader.ts';
-import { tokenizeLine } from './TokenizeLine.ts';
+import { tokenizeSource } from './TokenizeSource.ts';
 
 /** Reads any text, half-typed code included; what does not read well becomes an issue. */
 export function parseSketch(source: string, elsewhere: SketchName[] = []): ParsedSketch {
-  const lines = source.split('\n').map(tokenizeLine);
-  const { models, issues, references, sketchReferences, openTypes } = new SketchReader(lines).read();
+  const lines = tokenizeSource(source);
+  const { models, fields, issues, references, sketchReferences, openTypes } = new SketchReader(lines).read();
 
   resolveReferences(references, models, elsewhere, issues);
   resolveSketchReferences(sketchReferences, elsewhere, issues);
 
   for (const token of lines.flat()) if (token.kind === 'word' && VOCABULARY.keywords.has(token.text)) token.kind = 'keyword';
 
-  return { lines, models, issues: issues.sort(compareIssues), openPoints: openPointsFrom(openTypes, lines), sketchReferences };
+  return { lines, models, fields, issues: issues.sort(compareIssues), openPoints: openPointsFrom(openTypes, lines), sketchReferences };
 }
 
 /** Each sketch, by id, read with the others as `elsewhere`. */

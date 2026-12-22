@@ -17,6 +17,11 @@ describe('renameReferences', () => {
     expect(renameReferences(`${source}\r\n`, 'Loop', 'Cycle')).toBe(`${renamed}\r\n`);
   });
 
+  test('leaves the quotes in a list of entries alone', () => {
+    const source = 'enum Kind {\n  Run, Stage, Lesson = "Loop.Lesson"\n}';
+    expect(renameReferences(source, 'Loop', 'Cycle')).toBe(source);
+  });
+
   test('takes names with special characters literally', () => {
     expect(renameReferences('a: $Loop.Run', '$Loop', '$$1')).toBe('a: $$1.Run');
   });

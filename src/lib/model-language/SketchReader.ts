@@ -1,11 +1,12 @@
-import type { Issue, Model, SketchReference, Token } from './@types/ModelLanguageTypes.ts';
+import type { Field, Issue, Model, SketchReference, SourceRange, Token } from './@types/ModelLanguageTypes.ts';
 import { VOCABULARY } from './constants/Vocabulary.ts';
 import { reportIssue } from './ReportIssue.ts';
 
 /** Where a type is written; `model` is set only for the fields directly in a model, to count them. */
 interface Scope {
-  path:  string;
-  model: Model | null;
+  path:      string;
+  model:     Model | null;
+  modelName: string | null;
 }
 
 const MAXIMUM_NESTED_TYPES = 100;
@@ -16,6 +17,7 @@ const FIELD_ENDS = new Set(['}', ',', ';']);
 /** Reads the tokens of a sketch once, from top to bottom: gives each its final kind and collects what it comes across. */
 export class SketchReader {
   readonly models:           Model[] = [];
+  readonly fields:           Field[] = [];
   readonly issues:           Issue[] = [];
   readonly openTypes:        { token: Token; path: string }[] = [];
   readonly references:       Token[] = [];
@@ -58,7 +60,7 @@ export class SketchReader {
 
       if (this.isAt('=', starter.line)) this.take();
 
-      if (this.isAt('{')) this.readMembers({ path: '', model: null });
+      if (this.isAt('{')) this.readMembers({ path: '', model: null, modelName: null });
       else this.skipLine(starter.line);
 
       return;
@@ -66,7 +68,8 @@ export class SketchReader {
 
     this.take();
     name.kind = 'name';
-    const model: Model = { name: name.text, line: name.line, endLine: name.line, fieldCount: 0 };
+    const start = first.line === name.line ? first : starter;
+    const model: Model = { name: name.text, ...rangeOf(start), fieldCount: 0 };
 
     if (this.models.some((other) => other.name === model.name)) reportIssue(this.issues, name, { kind: 'repeatedModel', model: model.name });
     this.models.push(model);
@@ -75,7 +78,7 @@ export class SketchReader {
 
     if (starter.text === 'type') this.readAlias(name, model);
     else this.readBody(name, model, starter.text === 'enum');
-    model.endLine = this.previousToken(name).line;
+    this.endAtPreviousToken(model, name);
   }
 
   private readExtends(model: Model): void {
@@ -83,11 +86,11 @@ export class SketchReader {
 
     if (!keyword) return;
     keyword.kind = 'keyword';
-    this.readTypeList(keyword, { path: model.name, model: null });
+    this.readTypeList(keyword, { path: model.name, model: null, modelName: model.name });
   }
 
   private readAlias(name: Token, model: Model): void {
-    const scope = { path: model.name, model };
+    const scope = { path: model.name, model, modelName: model.name };
 
     if (this.isAt('=')) {
       this.readType(this.take() ?? name, scope);
@@ -123,19 +126,22 @@ export class SketchReader {
     }
 
     if (isEnum) this.readEntries(model);
-    else this.readMembers({ path: model.name, model });
+    else this.readMembers({ path: model.name, model, modelName: model.name });
   }
 
   private readEntries(model: Model): void {
     const opening = this.take();
+    let field: Field | null = null;
 
     while (this.peek() && !this.isAt('}') && !this.isAtDeclaration()) {
       const isValue = this.tokens[this.position - 1]?.text === '=';
       const entry = this.take();
 
-      if (entry?.kind !== 'word' || isValue) continue;
-      entry.kind = 'key';
-      model.fieldCount += 1;
+      if (entry?.kind === 'word' && !isValue) {
+        entry.kind = 'key';
+        model.fieldCount += 1;
+        field = this.addField(entry, { path: model.name, model, modelName: model.name });
+      } else if (entry && field && entry.text !== ',' && entry.text !== ';') this.endAtPreviousToken(field, entry);
     }
 
     this.closeBlock(opening);
@@ -149,7 +155,9 @@ export class SketchReader {
     this.closeBlock(opening);
   }
 
-  private readMember(scope: Scope, fields: Set<string>): void {
+  private readMember(scope: Scope, names: Set<string>): void {
+    const first = this.peek();
+
     if (this.isAt('readonly') && this.isFieldStart(this.peek(1), this.peek()?.line)) this.take();
     const key = this.take();
 
@@ -162,21 +170,26 @@ export class SketchReader {
       return;
     }
 
-    const field = key.text === '[' ? `[${this.readIndexKey(key)}]` : key.text.replace(/^["']|["']$/g, '');
+    const field = this.addField(first ?? key, scope);
+    const name = key.text === '[' ? `[${this.readIndexKey(key)}]` : key.text.replace(/^["']|["']$/g, '');
 
     if (key.text !== '[') key.kind = 'key';
 
-    if (fields.has(field)) reportIssue(this.issues, key, { kind: 'repeatedField', field, model: scope.model?.name ?? null });
-    fields.add(field);
+    if (names.has(name)) reportIssue(this.issues, key, { kind: 'repeatedField', field: name, model: scope.model?.name ?? null });
+    names.add(name);
 
     if (scope.model) scope.model.fieldCount += 1;
+    this.readFieldType(key, name, scope);
+    this.endAtPreviousToken(field, key);
+  }
 
+  private readFieldType(key: Token, name: string, scope: Scope): void {
     if (this.isAt('?', key.line)) this.take();
 
     if (!this.isAt(':', key.line)) {
       const { line, start } = endOf(this.previousToken(key));
 
-      reportIssue(this.issues, key, { kind: 'missingColon', after: field }, 'error', [{ kind: 'addColon', edit: { line, start, end: start, text: ':' } }]);
+      reportIssue(this.issues, key, { kind: 'missingColon', after: name }, 'error', [{ kind: 'addColon', edit: { line, start, end: start, text: ':' } }]);
       this.skipLine(key.line);
 
       return;
@@ -191,7 +204,7 @@ export class SketchReader {
       return;
     }
 
-    this.readType(colon, { path: scope.path && !field.startsWith('[') ? `${scope.path}.${field}` : scope.path + field, model: null });
+    this.readType(colon, { path: scope.path && !name.startsWith('[') ? `${scope.path}.${name}` : scope.path + name, model: null, modelName: scope.modelName });
     const { line } = this.previousToken(colon);
     const remainder = this.peek();
 
@@ -206,13 +219,28 @@ export class SketchReader {
 
     if (name?.kind === 'word') name.kind = 'key';
 
-    if (this.isAt(':', opening.line)) this.readType(this.take() ?? opening, { path: '', model: null });
+    if (this.isAt(':', opening.line)) this.readType(this.take() ?? opening, { path: '', model: null, modelName: null });
 
     while (this.peek()?.line === opening.line && !this.isAt(']') && !this.isAt('}')) this.take();
 
     if (this.isAt(']', opening.line)) this.take();
 
     return name?.text ?? '';
+  }
+
+  private addField(first: Token, { path, modelName }: Scope): Field {
+    const field: Field = { ...rangeOf(first), modelName, parentPath: path.slice(modelName?.length ?? 0).replace(/^\./, '') };
+
+    this.fields.push(field);
+
+    return field;
+  }
+
+  private endAtPreviousToken(range: SourceRange, fallback: Token): void {
+    const { line, start } = endOf(this.previousToken(fallback));
+
+    range.endLine = line;
+    range.end = start;
   }
 
   private closeBlock(opening: Token | undefined): void {
@@ -265,7 +293,7 @@ export class SketchReader {
     this.nestedTypes += 1;
 
     if (token.text === '{') this.readMembers(scope);
-    else this.readTypeFrom(token, { path: scope.path, model: null });
+    else this.readTypeFrom(token, { ...scope, model: null });
 
     while (this.isAt('[') && this.peek(1)?.text === ']') this.position += 2;
     this.nestedTypes -= 1;
@@ -375,6 +403,10 @@ export class SketchReader {
   private skipLine(line: number): void {
     while (this.peek()?.line === line && !this.isAt('}')) this.take();
   }
+}
+
+function rangeOf(token: Token): SourceRange {
+  return { line: token.line, start: token.start, endLine: token.line, end: endOf(token).start };
 }
 
 function endOf(token: Token) {

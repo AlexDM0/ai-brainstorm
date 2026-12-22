@@ -74,11 +74,26 @@ export interface Issue {
   fixes:  Fix[];
 }
 
-export interface Model {
+/** From `start` on `line` up to `end` on `endLine`. */
+export interface SourceRange {
+  line:    number;
+  start:   number;
+  endLine: number;
+  end:     number;
+}
+
+export interface Model extends SourceRange {
   name:       string;
-  line:       number;
-  endLine:    number;
+  /** The fields directly in the model. */
   fieldCount: number;
+}
+
+/** A field at any depth, or an entry of an enum. */
+export interface Field extends SourceRange {
+  /** Null in a model without a name. */
+  modelName:  string | null;
+  /** The field it is written in: `source` for the `kind` of `source: { kind: string }`, empty for one directly in the model. */
+  parentPath: string;
 }
 
 /** A `?` where a type belongs: `path` is `Lesson.keepFor`, `note` the text of the comment on that line. */
@@ -96,6 +111,8 @@ export interface SketchReference {
 export interface ParsedSketch {
   lines:            Token[][];
   models:           Model[];
+  /** From top to bottom, each before the fields inside it. */
+  fields:           Field[];
   issues:           Issue[];
   openPoints:       OpenPoint[];
   sketchReferences: SketchReference[];

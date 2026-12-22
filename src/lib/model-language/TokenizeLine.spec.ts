@@ -21,6 +21,12 @@ describe('tokenizeLine', () => {
     expect(kindsIn("b: 'open // y")).toBe("word b, punctuation :, unclosed 'open // y");
   });
 
+  test('reads a negative number and an escaped quote as part of the literal', () => {
+    expect(kindsIn('a: -1 | -2.5')).toBe('word a, punctuation :, literal -1, punctuation |, literal -2.5');
+    expect(kindsIn('a: "say \\"b\\"" | \'it\\\'s\'')).toBe('word a, punctuation :, literal "say \\"b\\"", punctuation |, literal \'it\\\'s\'');
+    expect(kindsIn('a: "open\\"')).toBe('word a, punctuation :, unclosed "open\\"');
+  });
+
   test('gives the start of each token', () => {
     expect(tokenizeLine('a: 1.5', 2).map(({ start }) => start)).toEqual([0, 1, 2, 3]);
   });

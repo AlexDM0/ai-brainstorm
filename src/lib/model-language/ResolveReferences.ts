@@ -1,4 +1,4 @@
-import type { Issue, Model, SketchName, SketchReference, Token } from './@types/ModelLanguageTypes.ts';
+import type { Fix, Issue, Model, SketchName, SketchReference, Token } from './@types/ModelLanguageTypes.ts';
 import { VOCABULARY } from './constants/Vocabulary.ts';
 import { reportIssue } from './ReportIssue.ts';
 
@@ -18,13 +18,14 @@ export function resolveReferences(references: Token[], models: Model[], elsewher
     const { line, start } = reference;
     const homes = elsewhere.filter((sketch) => sketch.modelNames.includes(name));
     const closestName = homes.length ? null : closestNameTo(name, [...VOCABULARY.primitives, ...modelNames]);
+    const addModel: Fix = { kind: 'addModel', name, edit: { append: `\n\ninterface ${name} {\n  \n}` } };
 
     if (homes.length) {
       reportIssue(issues, reference, { kind: 'modelledElsewhere', name, homes }, 'hint', homes.map((sketch) => ({ kind: 'useSketch', sketch, edit: { line, start, end: start, text: `${sketch.codeName}.` } })));
     } else if (closestName) {
-      reportIssue(issues, reference, { kind: 'unknownType', name }, 'error', [{ kind: 'useType', name: closestName, edit: { line, start, end: start + name.length, text: closestName } }]);
+      reportIssue(issues, reference, { kind: 'unknownType', name }, 'error', [{ kind: 'useType', name: closestName, edit: { line, start, end: start + name.length, text: closestName } }, addModel]);
     } else {
-      reportIssue(issues, reference, { kind: 'notModelledYet', name }, 'hint', [{ kind: 'addModel', name, edit: { append: `\n\ninterface ${name} {\n  \n}` } }]);
+      reportIssue(issues, reference, { kind: 'notModelledYet', name }, 'hint', [addModel]);
     }
   }
 }

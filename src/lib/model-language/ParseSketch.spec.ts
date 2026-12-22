@@ -34,17 +34,26 @@ describe('parseSketch', () => {
 
     expect(parsed.issues).toEqual([]);
     expect(parsed.models).toEqual([
-      { name: 'Run', line: 0, endLine: 4, fieldCount: 4 },
-      { name: 'Base', line: 6, endLine: 6, fieldCount: 1 },
-      { name: 'Stage', line: 8, endLine: 8, fieldCount: 2 },
-      { name: 'LessonUse', line: 10, endLine: 12, fieldCount: 0 },
+      { name: 'Run', line: 0, start: 0, endLine: 4, end: 1, fieldCount: 4 },
+      { name: 'Base', line: 6, start: 0, endLine: 6, end: 40, fieldCount: 1 },
+      { name: 'Stage', line: 8, start: 0, endLine: 8, end: 39, fieldCount: 2 },
+      { name: 'LessonUse', line: 10, start: 0, endLine: 12, end: 5, fieldCount: 0 },
     ]);
+  });
+
+  test('reads words with commas in an enum as its entries', () => {
+    const { models, issues, lines } = parseSketch('enum Color {\n  Red, Green, Blue\n  a color has a name\n}');
+
+    expect(models).toMatchObject([{ name: 'Color', fieldCount: 3 }]);
+    expect(issues).toEqual([]);
+    expect(lines.map((tokens) => tokens.some(({ kind }) => kind === 'said'))).toEqual([false, false, true, false]);
   });
 
   test.each<[string, string[]]>([
     ['', []],
     ['interface datamodel {\n  key: "value"\n}', []],
     ['interface A { type: string; readonly id?: number; readonly: boolean }', []],
+    ['interface A {\n  low: -1 | -2.5\n  quote: "say \\"a\\"" | \'it\\\'s\'\n}', []],
     ['type S = "a";', []],
     ['type S =\n  | "a"\n  | "b"', []],
     ['interface A {\n  x:\n    | "a"\n    | "b"\n}', []],

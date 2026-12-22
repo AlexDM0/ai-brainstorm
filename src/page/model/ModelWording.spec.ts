@@ -16,7 +16,7 @@ function issuesOf(line: string, elsewhere = [sketchName('Learning loop', ['Run',
 describe('ModelWording', () => {
   test('words what the check finds, with its fixes, as in the design', () => {
     expect(issuesOf('reworkLoops number')).toEqual(['Missing : after reworkLoops | Add :']);
-    expect(issuesOf('model: strng')).toEqual(['Unknown type strng | Use string']);
+    expect(issuesOf('model: strng')).toEqual(['Unknown type strng | Use string | Add strng']);
     expect(issuesOf('outcome: "merged" | "reverted')).toEqual(['The quote is never closed']);
     expect(issuesOf('source: Person')).toEqual(['Person is not modelled yet | Add Person']);
   });
