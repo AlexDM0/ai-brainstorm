@@ -7,6 +7,22 @@ import { SourceLineUtil } from './utils/SourceLineUtil.ts';
 
 const TWINS = SourceLineUtil.toSourceLines(['a', '}', 'a', '}']);
 
+/** A hundred models with these fields, and how many times the text of a line was read. */
+function countedModels(fields: string[]) {
+  const reads = { count: 0 };
+
+  const lines = Array.from({ length: 100 }, (_, model) => [`interface Model${model} {`, ...fields, '}', '']).flat().map((text) => ({
+    get text() {
+      reads.count++;
+
+      return text;
+    },
+    changed: false,
+  }));
+
+  return { lines, reads };
+}
+
 describe('placeOfAddedLine', () => {
   test('prefers the first of equal places below the change before it', () => {
     const line = { text: '}', before: ['w', 'x', 'y', 'a'] };
@@ -24,65 +40,47 @@ describe('placeOfAddedLine', () => {
   });
 
   test('looks only right above the place when an index of the source is given', () => {
-    let reads = 0;
-
-    const lines = Array.from({ length: 100 }, (_, model) => [`interface Model${model} {`, '  id: string', '  key: string', '}', '']).flat().map((text) => ({
-      get text() {
-        reads++;
-
-        return text;
-      },
-      changed: false,
-    }));
-
+    const { lines, reads } = countedModels(['  id: string', '  key: string']);
     const line = { text: '  key: string', before: ['}', '', 'interface Model60 {', '  id: string'] };
     const index = new SourceIndex(lines);
 
     index.placesOf(line.text);
-    reads = 0;
+    reads.count = 0;
     expect(placeOfAddedLine(lines, line, 297, index)).toBe(302);
-    expect(reads).toBe(line.before.length);
+    expect(reads.count).toBe(line.before.length);
   });
 });
 
 describe('placeOfRemovedLine', () => {
   test('does not go through the source again for each place', () => {
-    let reads = 0;
-
-    const lines = Array.from({ length: 100 }, (_, model) => [`interface Model${model} {`, '  id: string', '}', '']).flat().map((text) => ({
-      get text() {
-        reads++;
-
-        return text;
-      },
-      changed: false,
-    }));
-
+    const { lines, reads } = countedModels(['  id: string']);
     const line = { text: '// key', before: ['a', 'b', 'c', 'd'] };
 
     expect(placeOfRemovedLine(lines, line, -1)).toBeNull();
-    expect(reads).toBeLessThan(20 * lines.length);
+    expect(reads.count).toBeLessThan(20 * lines.length);
   });
 
   test('takes only a quick look at each place when the model of the line is gone and an index of the source is given', () => {
-    let reads = 0;
-
-    const lines = Array.from({ length: 100 }, (_, model) => [`interface Model${model} {`, '  id: string', '  key: string', '}', '']).flat().map((text) => ({
-      get text() {
-        reads++;
-
-        return text;
-      },
-      changed: false,
-    }));
-
+    const { lines, reads } = countedModels(['  id: string', '  key: string']);
     const line = { text: '  user: string', before: ['interface Gone {', '  id: string', '  text: string'] };
     const index = new SourceIndex(lines);
 
     expect(index.models).toHaveLength(100);
-    reads = 0;
+    reads.count = 0;
     expect(placeOfRemovedLine(lines, line, -1, undefined, index)).toBeNull();
-    expect(reads).toBeLessThanOrEqual(2 * lines.length);
+    expect(reads.count).toBeLessThanOrEqual(2 * lines.length);
+  });
+
+  test('does not check that the source has only whole models when each place left is in a model', () => {
+    const { lines, reads } = countedModels(['  id: string', '  key: string']);
+    const line = { text: '  user: string', before: ['interface Model60 {', '  id: string', '  text: string'] };
+    const index = new SourceIndex(lines);
+
+    expect(index.nestings).toHaveLength(lines.length);
+    expect(index.models).toHaveLength(100);
+    reads.count = 0;
+    expect(placeOfRemovedLine(lines, line, -1, undefined, index)).toBe(303);
+    expect(reads.count).toBeLessThan(2.5 * lines.length);
   });
 
   test('gives the index right below the context', () => {
