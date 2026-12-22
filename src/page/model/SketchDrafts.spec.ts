@@ -80,7 +80,7 @@ function draftsWith(answers: Answer[], newestSketch = sketchAt(1, 'a\nb\n')) {
 
 const edit = (source: string, basedOn: number): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String) });
 const closingEdit = (source: string, basedOn: number, follows: string[]): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String), follows });
-const editIdsOf =(actions: Action[]) => actions.flatMap((action) => (action.type === 'editSketch' && action.editId ? [action.editId] : []));
+const editIdsOf = (actions: Action[]) => actions.flatMap((action) => (action.type === 'editSketch' && action.editId ? [action.editId] : []));
 
 describe('SketchDrafts', () => {
   test('sends typed text once typing pauses, with the revision it grew from', async () => {

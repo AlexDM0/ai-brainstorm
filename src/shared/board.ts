@@ -364,7 +364,7 @@ export type Action =
   | { type: 'renameSketch'; sketch: Reference; name: string }
   | { type: 'duplicateSketch'; sketch: Reference }
   | { type: 'removeSketch'; sketch: Reference }
-  /** `follows` holds the ids of the edits sent before this one on the same `basedOn`; with it, the edit is merged with what landed since. */
+  /** `follows` holds the ids of the edits sent before this one that may have landed since `basedOn`; with it, the edit is merged with what landed since. */
   | { type: 'editSketch'; sketch: Reference; source: string; basedOn: number; editId?: string; follows?: string[] }
   | { type: 'sayAboutSketch'; sketch: Reference; said: string; about?: string | null }
   | { type: 'proposeSketchChange'; sketch: Reference; source: string; basedOn: number; result: string; change?: string }
