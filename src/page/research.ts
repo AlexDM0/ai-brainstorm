@@ -1,4 +1,5 @@
 import type { Board } from '../shared/board.ts';
+import { renderAroundFocus } from './FieldFocus.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
 import { researchCard } from './ResearchCard.ts';
 import { ResearchDisclosures } from './ResearchDisclosures.ts';
@@ -30,12 +31,15 @@ export class ResearchPanel {
   }
 
   render(board: Board): void {
-    if (this.shownIds.length === 0) return;
+    if (this.shownIds.length > 0) renderAroundFocus(this.element, () => this.showItems(board));
+  }
+
+  private showItems(board: Board): void {
     const items = this.shownIds.flatMap((researchId) => board.research.filter((item) => item.id === researchId));
 
     this.element.hidden = items.length === 0;
     this.element.replaceChildren(
-      htmlElement(`<header class="research-panel-header"><h2>Research</h2><button type="button" class="close-button" aria-label="Close">${icon('close', 16)}</button></header>`),
+      htmlElement(`<header class="research-panel-header"><h2>Research</h2><button type="button" class="close-button" data-focus-key="closeResearch" aria-label="Close">${icon('close', 16)}</button></header>`),
       ...items.map((item) => researchCard(item, board, this.disclosures, items.length === 1)),
     );
     this.element.querySelector('.close-button')!.addEventListener('click', () => this.close());

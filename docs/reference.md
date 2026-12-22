@@ -220,7 +220,7 @@ another in the row takes its place. The holding lists sit folded in
 the top-right corner; click them or press `Q` to open them. The legend opens from the button beside them. `1` `2` `3`
 switch to Explore, Decide and Plan, or `1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started;
 the number of the page in view does nothing. In Decide, `Tab` types in Other when nothing on the page has the focus; from an
-option, a button or a field it moves on as in any page, and these keep the focus when the board changes. `Z` undoes in Model, Decide and Plan too, outside a text field.
+option, a button or a field it moves on as in any page, and these keep the focus when the board changes. So do the buttons and links of Plan and of a research card, and a decision that is open on a citation in Plan stays open. `Z` undoes in Model, Decide and Plan too, outside a text field.
 
 `Enter` presses the button that has the focus. When the page asks about a cut and no button has it, `Enter` confirms the cut.
 

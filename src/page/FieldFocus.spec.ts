@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { renderAroundFocus } from './FieldFocus.ts';
+import { focusKeysFor, giveFocusKeys, renderAroundFocus } from './FieldFocus.ts';
 
 /** Every change of the board replaces the fields and the buttons. A caret that jumps to the end puts the next words in the wrong place, and a focus that lands on another button lets Enter press that one. */
 
@@ -118,5 +118,32 @@ describe('renderAroundFocus', () => {
     renderFrom([button], [new FakeButton('option D2 B'), new FakeField('option D1 B')]);
 
     expect(activeElement).toBeNull();
+  });
+});
+
+describe('focusKeysFor', () => {
+  test('gives equal names different keys, also when a name looks like a numbered one', () => {
+    const focusKeys = focusKeysFor(['Costs', 'Costs', 'Costs 1/2', 'Risks']);
+
+    expect(new Set(focusKeys).size).toBe(4);
+  });
+
+  test('keeps the key of a name when another name comes before it', () => {
+    expect(focusKeysFor(['Risks', 'Costs'])[1]).toBe(focusKeysFor(['Costs'])[0]!);
+  });
+
+  test('leaves no key of equal names in use once one of them is gone', () => {
+    const [remaining] = focusKeysFor(['Costs']);
+
+    expect(focusKeysFor(['Costs', 'Costs'])).not.toContain(remaining);
+  });
+});
+
+describe('giveFocusKeys', () => {
+  test('puts on each element the key of its name', () => {
+    const buttons = [new FakeButton(''), new FakeButton('')];
+    giveFocusKeys(buttons, () => 'Costs');
+
+    expect(buttons.map((button) => button.dataset.focusKey)).toEqual(focusKeysFor(['Costs', 'Costs']));
   });
 });

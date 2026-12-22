@@ -13,7 +13,24 @@ describe('researchCardMarkup', () => {
   });
 
   test('links a source on the web', () => {
-    expect(cardMarkup({ sources: [{ title: 'Spec', url: 'https://example.org/a' }] })).toContain('<a href="https://example.org/a" target="_blank" rel="noreferrer">Spec</a>');
+    expect(cardMarkup({ sources: [{ title: 'Spec', url: 'https://example.org/a' }] })).toMatch(/<a href="https:\/\/example\.org\/a" target="_blank" rel="noreferrer"[^>]*>Spec<\/a>/);
+  });
+
+  test('gives "Full research" and every source link of two cards a focus key of its own', () => {
+    const sources = [{ title: 'Spec', url: 'https://example.org/a' }, { title: 'Again', url: 'https://example.org/a' }, { title: 'Other', url: 'https://example.org/b' }];
+    const markup = ['R1', 'R2'].map((id) => researchCardMarkup(exampleResearch(id, { sources }), exampleBoard({}))).join('');
+    const focusKeys = [...markup.matchAll(/data-focus-key="([^"]*)"/g)].map(([, focusKey]) => focusKey);
+
+    expect(focusKeys).toHaveLength(8);
+    expect(new Set(focusKeys).size).toBe(8);
+  });
+
+  test('escapes the number and the address in a focus key', () => {
+    const research = exampleResearch(HOSTILE_TEXT, { sources: [{ title: 'Spec', url: `https://example.org/${HOSTILE_TEXT}` }] });
+    const markup = researchCardMarkup(research, exampleBoard({}));
+
+    expect(markup.match(/data-focus-key=/g)).toHaveLength(2);
+    expect(hostileTextIsLive(markup)).toBe(false);
   });
 
   test('shows a source with a script for an address by its title only', () => {

@@ -19,6 +19,28 @@ export function renderAroundFocus(container: HTMLElement, render: () => void): v
   if (focusKey !== undefined) keyedElementsIn(container).find((element) => element.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
 }
 
+/** A focus key for each name. Equal names are told apart by place and count, so when one of them goes the focus goes to none, not to the wrong one. */
+export function focusKeysFor(names: string[]): string[] {
+  const counts = new Map<string, number>();
+
+  const placed = names.map((name) => {
+    const place = (counts.get(name) ?? 0) + 1;
+    counts.set(name, place);
+
+    return { name, place };
+  });
+
+  return placed.map(({ name, place }) => `${name} ${place}/${counts.get(name)}`);
+}
+
+export function giveFocusKeys<Element extends Pick<HTMLElement, 'dataset'>>(elements: Element[], nameOf: (element: Element) => string): void {
+  const focusKeys = focusKeysFor(elements.map(nameOf));
+
+  elements.forEach((element, index) => {
+    element.dataset.focusKey = focusKeys[index];
+  });
+}
+
 function keyedElementsIn(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>('[data-focus-key]')];
 }

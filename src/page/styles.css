@@ -553,7 +553,7 @@ body[data-phase="decide"] .legend { display: none; }
   border: 1px solid var(--line-strong); border-radius: var(--r-2); background: var(--surface); color: var(--ink-muted); cursor: pointer;
 }
 .plan-body tr .comment-button { right: -34px; }
-.plan-body .commentable:hover > .comment-button, .plan-body tr.commentable:hover .comment-button { display: grid; }
+.plan-body .commentable:hover > .comment-button, .plan-body tr.commentable:hover .comment-button, .plan-body .comment-button:is(:focus, .had-focus) { display: grid; }
 .plan-body .comment-button:hover { color: var(--ink); border-color: var(--ink); }
 .plan-comment {
   display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 10px; border-radius: var(--r-2);
