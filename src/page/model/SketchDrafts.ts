@@ -39,8 +39,8 @@ interface Draft {
   text:             string;
   /** The board revision of the last answer; what an older board tells is outdated. */
   answeredRevision: number;
-  /** Edits whose answer never came; the board tells by their id which of them landed. */
-  unansweredEdits:  SketchEdit[];
+  /** Edits sent on `basedOn` and not refused; the board tells by their id which of them landed. */
+  sentEdits:        SketchEdit[];
   /** The newest sketch from the server, kept aside while a request is under way or a word is being composed. */
   arrived:          ArrivedSketch | null;
   sending:          boolean;
@@ -87,7 +87,7 @@ export class SketchDrafts {
         basedOn:          sketch.revision,
         text:             sketch.source,
         answeredRevision: 0,
-        unansweredEdits:  [],
+        sentEdits:        [],
         arrived:          null,
         sending:          false,
         composing:        false,
@@ -132,9 +132,16 @@ export class SketchDrafts {
     await Promise.all([...this.drafts.keys()].map((sketchId) => this.flush(sketchId)));
   }
 
-  /** The edits not on the server yet, for the moment the page closes and no answer can be awaited. */
+  /**
+   * The edits that may not be on the server yet, for the moment the page closes and no answer can be awaited. Each names
+   * the edits it follows, so that the server can merge it with what landed.
+   */
   unsentEdits(): Action[] {
-    return [...this.drafts.values()].flatMap((draft) => (draft.text === draft.base ? [] : [editOf(draft)]));
+    return [...this.drafts.values()].flatMap((draft) => {
+      const isOnServer = draft.text === draft.base && draft.sentEdits.every((edit) => edit.source === draft.text);
+
+      return isOnServer ? [] : [{ ...editOf(draft), follows: draft.sentEdits.map((edit) => edit.editId) }];
+    });
   }
 
   private async deliver(draft: Draft, following: Action[]): Promise<ActionResult | null> {
@@ -145,17 +152,23 @@ export class SketchDrafts {
       if (!edit && following.length === 0) return null;
       draft.sending = true;
 
+      if (edit) draft.sentEdits.push(edit);
+
       try {
         const answer = await this.options.server.send([...(edit ? [edit] : []), ...following]);
         draft.answeredRevision = Math.max(draft.answeredRevision, answer.revision);
 
         if (edit) {
           draft.base = edit.source;
-          draft.unansweredEdits = [];
+          draft.sentEdits = [edit];
         }
 
         // An action after the edit may have changed the source again; then only the sketch itself tells which text goes with the revision.
-        if (following.length === 0) draft.basedOn = Math.max(draft.basedOn, answer.revision);
+        if (following.length === 0) {
+          draft.basedOn = Math.max(draft.basedOn, answer.revision);
+          draft.sentEdits = [];
+        }
+
         this.endRequest(draft);
         this.sendIfUnsent(draft);
 
@@ -163,7 +176,7 @@ export class SketchDrafts {
       } catch (error) {
         const isRefused = error instanceof ActionRefusedError;
 
-        if (edit && !isRefused) draft.unansweredEdits.push(edit);
+        if (isRefused) draft.sentEdits = draft.sentEdits.filter((sent) => sent !== edit);
         const newer = edit && isRefused ? await this.newerSketch(draft).catch(() => null) : null;
 
         if (newer && newer.boardRevision >= (draft.arrived?.boardRevision ?? 0)) draft.arrived = newer;
@@ -201,9 +214,9 @@ export class SketchDrafts {
     if (sketch.revision < draft.basedOn) return;
 
     if (sketch.revision > draft.basedOn) {
-      const landed = draft.unansweredEdits.find((edit) => sketch.acceptedEditIds.includes(edit.editId));
+      const landed = draft.sentEdits.filter((edit) => sketch.acceptedEditIds.includes(edit.editId)).at(-1);
       draft.base = landed?.source ?? draft.base;
-      draft.unansweredEdits = [];
+      draft.sentEdits = [];
     }
 
     const hasUnsentText = draft.text !== draft.base;

@@ -93,7 +93,7 @@ by id or exact name.
 | `renameSketch` | `sketch`, `name` | Rewrites the references to it in other sketches; a name whose code name is taken keeps the old code name |
 | `duplicateSketch` | `sketch` | Copies the source, not the changes |
 | `removeSketch` | `sketch` | |
-| `editSketch` | `sketch`, `source`, `basedOn`, `editId` | Replaces the source; consecutive edits by one side in one sketch are one history entry and one undo step |
+| `editSketch` | `sketch`, `source`, `basedOn`, `editId`, `follows` | Replaces the source; consecutive edits by one side in one sketch are one history entry and one undo step |
 | `sayAboutSketch` | `sketch`, `said`, `about` (the selected model, or `null`) | The owner's words, as a waiting change `M1`, `M2`, … (a request) |
 | `proposeSketchChange` | `sketch`, `source`, `basedOn`, `result`, `change` | Claude's whole new source and one line on what it did; `change` names the waiting change it answers |
 | `keepSketchChange`, `undoSketchChange` | `change` | The owner's verdict on a proposed change; undoing takes out only its own lines |
@@ -103,13 +103,20 @@ an edit, something said about it, a verdict, an undo, or the rename of a sketch 
 an older source is merged with what changed since, model by model, and its references follow the sketches renamed since.
 A model is known by its name; one with a new name is the old one only when it kept most of its fields, two at least,
 or when nothing but its name changed. When both sides changed the same lines, when the proposal uses a code name that
-changed hands since it was read, and for an `editSketch` with an older `basedOn`, the answer is 400 and nothing changes: read the sketch again, put the change on top of the new
+changed hands since it was read, and for an `editSketch` with an older `basedOn` and no `follows`, the answer is 400 and nothing changes: read the sketch again, put the change on top of the new
 source, and send it with the new revision. `GET /api/changes` and `GET /api/board` both carry the sketches with their
 revision.
 
 An `editSketch` may carry an `editId`, unique per edit. A sketch lists the last twenty it took in as `acceptedEditIds`,
 also those that changed nothing. A request with an id that is listed already is answered as a success and nothing in it is
 applied, the other actions included, so a sender that lost the answer can send the same request again.
+
+`follows` is for a sender that cannot wait for an answer, such as the page while it closes. It lists the `editId`s of the
+edits sent before this one on the same `basedOn` whose outcome is unknown; the list may be empty. An older `basedOn` is
+then no reason to refuse: the edit is merged with what changed since the listed edit that landed, or since `basedOn` when
+none did. It is refused, as a proposal is, when both sides changed the same lines, and when the server restarted since.
+
+A `source` with Windows line ends (CRLF) is kept with line feeds, also one in a board file from an earlier version.
 
 In a source, `?` in place of a type marks an open point, and `LearningLoop.Lesson` refers to the model `Lesson` in the
 sketch "Learning loop", whose code name is `LearningLoop`.

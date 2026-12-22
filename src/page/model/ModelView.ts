@@ -13,6 +13,7 @@ import { ModelWording } from './ModelWording.ts';
 import { OpenPointChecklist } from './OpenPointChecklist.ts';
 import { renderChildren } from './RenderChildren.ts';
 import { SaidField } from './SaidField.ts';
+import { sendBeforeClosing } from './SendBeforeClosing.ts';
 import { SketchDrafts } from './SketchDrafts.ts';
 import { SketchList } from './SketchList.ts';
 import { SketchNameField } from './SketchNameField.ts';
@@ -424,9 +425,7 @@ export class ModelView {
 
   private sendBeforeClosing(): void {
     this.nameField.commit();
-    const actions = [...this.drafts.unsentEdits(), ...this.names.unsentRenames()];
-
-    if (actions.length > 0) void sendActions(actions, true).catch(() => {});
+    sendBeforeClosing([...this.drafts.unsentEdits(), ...this.names.unsentRenames()], sendActions);
   }
 
   private fail(cause: unknown): void {

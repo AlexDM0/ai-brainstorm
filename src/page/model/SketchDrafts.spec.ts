@@ -264,4 +264,74 @@ describe('SketchDrafts', () => {
     expect(sendIsPlanned()).toBe(false);
     expect(drafts.unsentEdits()).toEqual([]);
   });
+
+  describe('when the page closes', () => {
+    const closingEdit = (source: string, basedOn: number, follows: string[]): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String), follows });
+
+    /** What the page would send if it closed at the moment that the next request is under way. */
+    async function closingDuringSend(setup: ReturnType<typeof draftsWith>, typed: string): Promise<Action[]> {
+      let closing: Action[] = [];
+      setup.duringNextSend(() => {
+        setup.drafts.write('loop', typed);
+        closing = setup.drafts.unsentEdits();
+      });
+      await setup.drafts.flush('loop').catch(() => {});
+
+      return closing;
+    }
+
+    test('names the edit that is under way as the one its last words follow', async () => {
+      const setup = draftsWith([{ revision: 2 }]);
+      setup.drafts.write('loop', 'a\nb typed\n');
+      const closing = await closingDuringSend(setup, 'a\nb typed on\n');
+
+      expect(closing).toEqual([closingEdit('a\nb typed on\n', 1, setup.editIds())]);
+    });
+
+    test('sends the text under way again, since the closing page may cut that request off', async () => {
+      const setup = draftsWith([{ revision: 2 }]);
+      setup.drafts.write('loop', 'a\nb typed\n');
+
+      expect(await closingDuringSend(setup, 'a\nb typed\n')).toHaveLength(1);
+    });
+
+    test('sends the old text when the words under way were deleted again', async () => {
+      const setup = draftsWith([{ revision: 2 }]);
+      setup.drafts.write('loop', 'a\nb typed\n');
+
+      expect(await closingDuringSend(setup, 'a\nb\n')).toEqual([closingEdit('a\nb\n', 1, setup.editIds())]);
+    });
+
+    test('names every edit that may have landed on the same revision', async () => {
+      const setup = draftsWith([{ broken: 'offline' }, { revision: 2 }]);
+      setup.drafts.write('loop', 'a\nb typed\n');
+      await setup.drafts.flush('loop').catch(() => {});
+      const closing = await closingDuringSend(setup, 'a\nb typed on\n');
+
+      expect(setup.editIds()).toHaveLength(2);
+      expect(closing).toEqual([closingEdit('a\nb typed on\n', 1, setup.editIds())]);
+    });
+
+    test('names an edit that was answered together with an action, until the board tells what that made of it', async () => {
+      const setup = draftsWith([{ revision: 2 }]);
+      setup.drafts.write('loop', 'a\nb typed\n');
+      await setup.drafts.flush('loop', [{ type: 'keepSketchChange', change: 'M1' }]);
+      expect(setup.drafts.unsentEdits()).toEqual([]);
+      setup.drafts.write('loop', 'a\nb typed on\n');
+      expect(setup.drafts.unsentEdits()).toEqual([closingEdit('a\nb typed on\n', 1, setup.editIds())]);
+      setup.drafts.receive(boardWith(sketchAt(2, 'a\nb typed\n', setup.editIds())));
+
+      expect(setup.drafts.unsentEdits()).toEqual([closingEdit('a\nb typed on\n', 2, [])]);
+    });
+
+    test('follows nothing once every edit was answered, and sends nothing without unsent words', async () => {
+      const { drafts } = draftsWith([{ revision: 2 }]);
+      drafts.write('loop', 'a\nb typed\n');
+      await drafts.flush('loop');
+      expect(drafts.unsentEdits()).toEqual([]);
+      drafts.write('loop', 'a\nb typed on\n');
+
+      expect(drafts.unsentEdits()).toEqual([closingEdit('a\nb typed on\n', 2, [])]);
+    });
+  });
 });
