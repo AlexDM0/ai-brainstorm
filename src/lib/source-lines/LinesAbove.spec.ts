@@ -59,6 +59,18 @@ describe('offsetInSameBlock', () => {
     expect(above.offsetInSameBlock(3, 'a', REOPENS)).toBe(2);
   });
 
+  test('does not take the line at the place itself', () => {
+    expect(linesAbove(['a', 'b', 'a']).offsetInSameBlock(2, 'a', NestingUtil.FLAT)).toBe(1);
+  });
+
+  test('stops at a bracket that opened, also when the missed lines step out of the block and back', () => {
+    expect(linesAbove(['a', '}', '{', 'b']).offsetInSameBlock(4, 'a', REOPENS)).toBeNull();
+  });
+
+  test('goes into a closed block below which another line stands when the missed lines close one', () => {
+    expect(linesAbove(['{', 'a', '}', 'b']).offsetInSameBlock(4, 'a', CLOSES)).toBe(2);
+  });
+
   test('counts no bracket on a line of the change itself', () => {
     expect(linesAbove(['a', '{', 'b'], [1]).offsetInSameBlock(3, 'a', NestingUtil.FLAT)).toBe(1);
   });
@@ -66,5 +78,6 @@ describe('offsetInSameBlock', () => {
   test('finds the start of the source outside all blocks only', () => {
     expect(linesAbove(TEXTS).offsetInSameBlock(7, START_OF_SOURCE, NestingUtil.FLAT)).toBe(7);
     expect(linesAbove(TEXTS).offsetInSameBlock(9, START_OF_SOURCE, NestingUtil.FLAT)).toBeNull();
+    expect(linesAbove(['}', 'a']).offsetInSameBlock(2, START_OF_SOURCE, NestingUtil.FLAT)).toBeNull();
   });
 });
