@@ -38,6 +38,8 @@ export class PossibilitiesRow {
 
     const onDrop = (target: Idea) => {
       const movedId = this.draggedId;
+      // A pill that a render replaced during the drag gets no `dragend`.
+      this.draggedId = null;
 
       if (movedId && movedId !== target.id && ideaIds.includes(movedId)) this.options.onRank(rankingAfterDrop(ideaIds, movedId, target.id));
     };
@@ -70,7 +72,10 @@ export class PossibilitiesRow {
       event.dataTransfer?.setData('text/plain', idea.id);
       pill.classList.add('dragging');
     });
-    pill.addEventListener('dragend', () => pill.classList.remove('dragging'));
+    pill.addEventListener('dragend', () => {
+      this.draggedId = null;
+      pill.classList.remove('dragging');
+    });
     pill.addEventListener('dragover', (event) => {
       event.preventDefault();
       pill.classList.add('drop-target');
