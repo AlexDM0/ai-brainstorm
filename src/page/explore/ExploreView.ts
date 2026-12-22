@@ -141,6 +141,7 @@ export class ExploreView {
 
     const command = exploreCommandFor(event.key, {
       isAskingAboutCut: pendingCut !== null,
+      buttonHasFocus:   event.target instanceof Element && event.target.closest('button, a[href], summary') !== null,
       hoveredNodeId,
       hoveredIdea:      this.ideaById(hoveredNodeId),
       hoveredArrival:   this.ideaById(hoveredArrivalId),
@@ -206,8 +207,10 @@ export class ExploreView {
   }
 
   private renderOverlays(): void {
-    this.overlays.clear();
+    this.overlays.redraw(() => this.addOverlays());
+  }
 
+  private addOverlays(): void {
     if (!this.board) return;
     const { hoveredNodeId, pendingCut, isRenaming } = this.interaction;
 
@@ -216,7 +219,6 @@ export class ExploreView {
     const [keep, absorb] = this.selectedIdeas();
 
     if (keep && absorb) this.overlays.add(mergeButton(keep, absorb, () => this.merge(keep, absorb)));
-    this.overlays.position();
   }
 
   private addCutNotice(): void {
@@ -343,8 +345,11 @@ export class ExploreView {
   private cut(idea: Idea, to: HoldingPlace): void {
     this.interaction.pendingCut = this.board && pendingCutOf(idea, to, this.board);
 
-    if (this.interaction.pendingCut) this.renderInteraction();
-    else this.move(idea, to);
+    if (!this.interaction.pendingCut) return this.move(idea, to);
+
+    // A button clicked earlier, such as a tab, would otherwise take the Enter that answers this question.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    this.renderInteraction();
   }
 
   private confirmCut(): void {

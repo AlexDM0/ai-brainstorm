@@ -9,7 +9,7 @@ const proposed = exampleIdea('cost', { proposedCutReason: 'It is covered.' });
 const clustered = exampleIdea('cost', { clusterId: 'money' });
 
 function press(key: string, situation: Partial<KeySituation> = {}) {
-  return exploreCommandFor(key, { isAskingAboutCut: false, hoveredNodeId: null, hoveredIdea: undefined, hoveredArrival: undefined, hoveredRow: undefined, selectedNodeIds: [], ...situation });
+  return exploreCommandFor(key, { isAskingAboutCut: false, buttonHasFocus: false, hoveredNodeId: null, hoveredIdea: undefined, hoveredArrival: undefined, hoveredRow: undefined, selectedNodeIds: [], ...situation });
 }
 
 const onCost = { hoveredNodeId: 'cost', hoveredIdea: cost };
@@ -18,6 +18,12 @@ describe('exploreCommandFor', () => {
   test('hears only Enter while it asks about a cut', () => {
     expect(press('Enter', { ...onCost, isAskingAboutCut: true })).toEqual({ kind: 'confirmCut' });
     expect(['x', 'z', 'd', 'w'].map((key) => press(key, { ...onCost, isAskingAboutCut: true }))).toEqual([null, null, null, null]);
+  });
+
+  test('leaves Enter to the focused button, such as the Keep of that question', () => {
+    expect(press('Enter', { ...onCost, isAskingAboutCut: true, buttonHasFocus: true })).toBeNull();
+    expect(press('Enter', { hoveredArrival: cost, buttonHasFocus: true })).toBeNull();
+    expect(press('t', { hoveredArrival: cost, buttonHasFocus: true })).toEqual({ kind: 'pullIn', idea: cost });
   });
 
   test('asks before it cuts a balloon, in either case of the letter', () => {

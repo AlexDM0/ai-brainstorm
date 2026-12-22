@@ -24,10 +24,21 @@ export class OverlayLayer {
     options.layer.append(options.lasting);
   }
 
-  clear(): void {
+  /** Replaces what comes and goes; a button with a focus key keeps the focus, or Enter would no longer do what it says. */
+  redraw(addOverlays: () => void): void {
+    const focusKey = this.keyedButtons().find((button) => button === document.activeElement)?.dataset.focusKey;
+
     for (const element of this.passing) element.remove();
     this.passing = [];
     this.anchored = [];
+    addOverlays();
+    this.position();
+
+    if (focusKey !== undefined) this.keyedButtons().find((button) => button.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
+  }
+
+  private keyedButtons(): HTMLElement[] {
+    return [...this.options.layer.querySelectorAll<HTMLElement>('[data-focus-key]')];
   }
 
   add(element: HTMLElement): void {

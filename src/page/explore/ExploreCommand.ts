@@ -23,6 +23,7 @@ export type ExploreCommand =
 /** What a key can act on at the moment it is pressed. */
 export interface KeySituation {
   isAskingAboutCut: boolean;
+  buttonHasFocus:   boolean;
   hoveredNodeId:    string | null;
   /** The idea of the hovered balloon; none for a folded cluster or research. */
   hoveredIdea:      Idea | undefined;
@@ -37,6 +38,8 @@ const HOLDING_PLACE_OF_KEY = new Map<string, HoldingPlace>([['d', 'outOfScope'],
 /** What a key means here; null leaves it to the browser. */
 export function exploreCommandFor(pressedKey: string, situation: KeySituation): ExploreCommand | null {
   const key = pressedKey.length === 1 ? pressedKey.toLowerCase() : pressedKey;
+
+  if (key === 'Enter' && situation.buttonHasFocus) return null;
 
   if (situation.isAskingAboutCut) return key === 'Enter' ? { kind: 'confirmCut' } : null;
 

@@ -1,4 +1,6 @@
 import type { Decision } from '../shared/board.ts';
+import type { CommentDraft } from './CommentDrafts.ts';
+import { focusField, renderAroundFocus } from './FieldFocus.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
 import type { PhaseContext } from './PhaseContext.ts';
 import { citedPlanMarkup } from './PlanCitations.ts';
@@ -7,6 +9,10 @@ import { reviewMark } from './ResearchCard.ts';
 const endingChoices = ['Keep it here', 'Move it into a project’s docs', 'Hand it to a build session'];
 
 export function renderPlan(container: HTMLElement, context: PhaseContext): void {
+  renderAroundFocus(container, () => showPlan(container, context));
+}
+
+function showPlan(container: HTMLElement, context: PhaseContext): void {
   const { board } = context;
 
   if (!board.plan) {
@@ -46,7 +52,7 @@ export function renderPlan(container: HTMLElement, context: PhaseContext): void 
 
   layout.addEventListener('click', () => layout.querySelector('.citation-popover')?.remove());
   layout.querySelector('.plan-ending')!.append(buildEnding(context));
-  addCommenting(layout.querySelector('.plan-body')!, context);
+  addCommenting(layout.querySelector('.plan-body')!, context, (draftKey) => focusField(container, draftKey));
   container.replaceChildren(layout);
 }
 
@@ -67,14 +73,15 @@ const commentableBlocks = 'h1, h2, h3, p, li, tr';
  * Lets the owner pin a comment to one block of the plan. Open comments show under their block with a spinner; each one
  * wakes Claude, who rewrites the plan in place and resolves it, after which it disappears.
  */
-function addCommenting(body: HTMLElement, context: PhaseContext): void {
+function addCommenting(body: HTMLElement, context: PhaseContext, focusDraft: (draftKey: string) => void): void {
   const comments = context.board.plan?.comments ?? [];
   const blocks = [...body.querySelectorAll<HTMLElement>(commentableBlocks)].filter((block) => !block.closest('li li'));
+  const excerpts = blocks.map((block) => (block.textContent ?? '').trim().slice(0, 160));
+  const anchors = blocks.map((block) => (block.tagName === 'TR' ? block.lastElementChild ?? block : block));
 
   blocks.forEach((block, index) => {
     block.classList.add('commentable');
-    const excerpt = (block.textContent ?? '').trim().slice(0, 160);
-    const anchor = block.tagName === 'TR' ? block.lastElementChild ?? block : block;
+    const anchor = anchors[index]!;
 
     for (const comment of comments.filter((candidate) => candidate.blockIndex === index)) {
       anchor.append(htmlElement(`<span class="plan-comment" role="status"><span class="spinner small" aria-hidden="true"></span>${escapeHtml(comment.text)}</span>`));
@@ -84,34 +91,52 @@ function addCommenting(body: HTMLElement, context: PhaseContext): void {
 
     button.addEventListener('click', (event) => {
       event.stopPropagation();
-      body.querySelector('.comment-form')?.remove();
-      const form = htmlElement(`<form class="comment-form"><textarea rows="2" placeholder="Your comment on this part"></textarea><button type="submit" class="button primary">Comment</button></form>`);
-      const input = form.querySelector('textarea')!;
-
-      input.addEventListener('keydown', (keyEvent) => {
-        keyEvent.stopPropagation();
-
-        if (keyEvent.key === 'Escape') form.remove();
-
-        if (keyEvent.key === 'Enter' && !keyEvent.shiftKey) {
-          keyEvent.preventDefault();
-          form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-        }
-      });
-      form.addEventListener('click', (clickEvent) => clickEvent.stopPropagation());
-      form.addEventListener('submit', (submitEvent) => {
-        submitEvent.preventDefault();
-        const text = input.value.trim();
-
-        if (!text) return;
-        context.act([{ type: 'commentOnPlan', blockIndex: index, excerpt, text }]);
-        form.remove();
-      });
-      anchor.append(form);
-      input.focus();
+      const draft = context.commentDrafts.open(index, excerpts[index]!);
+      context.rerender();
+      focusDraft(draft.key);
     });
     anchor.append(button);
   });
+
+  for (const { draft, blockIndex } of context.commentDrafts.placedAmong(excerpts)) {
+    (anchors[blockIndex] ?? body).append(buildCommentForm(context, draft, blockIndex));
+  }
+}
+
+function buildCommentForm(context: PhaseContext, draft: CommentDraft, blockIndex: number): HTMLElement {
+  const form = htmlElement(`<form class="comment-form"><textarea rows="2" placeholder="Your comment on this part" data-draft-key="${draft.key}"></textarea><button type="submit" class="button primary">Comment</button></form>`);
+  const input = form.querySelector('textarea')!;
+
+  input.value = draft.text;
+  input.addEventListener('input', () => {
+    draft.text = input.value;
+  });
+  input.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+
+    if (event.key === 'Escape') {
+      context.commentDrafts.close(draft);
+      form.remove();
+    }
+
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    }
+  });
+  form.addEventListener('click', (event) => event.stopPropagation());
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = draft.text.trim();
+
+    if (!text) return;
+    const sending = context.commentDrafts.sendAndClose(draft, () => context.act([{ type: 'commentOnPlan', blockIndex, excerpt: draft.excerpt, text }]));
+
+    form.remove();
+    void sending.then(() => context.rerender());
+  });
+
+  return form;
 }
 
 function openCitation(layout: HTMLElement, trigger: HTMLElement, context: PhaseContext, identifier: string): void {

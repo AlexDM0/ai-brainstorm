@@ -59,6 +59,21 @@ describe('ActionSender', () => {
     expect(await said).toBe('Undone, except what changed since in D1');
     expect(lastRequest()).toEqual({ path: '/api/undo', body: {} });
   });
+
+  test('tells its caller whether the server took the actions, so that a refused or lost text can stay', async () => {
+    const sender = new ActionSender({ show: () => {}, showFailure: () => {} }, () => {});
+    const answer = () => sender.act([{ type: 'answerDecision', decision: 'D1', text: 'Yes' }]);
+
+    fetching.mockResolvedValueOnce(Response.json({ revision: 7, summaries: [] }));
+
+    expect(await answer()).toBe(true);
+    fetching.mockResolvedValueOnce(Response.json({ error: 'No decision D1' }, { status: 400 }));
+
+    expect(await answer()).toBe(false);
+    fetching.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    expect(await answer()).toBe(false);
+  });
 });
 
 describe('undoOutcome', () => {

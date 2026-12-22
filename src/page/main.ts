@@ -1,8 +1,11 @@
 import type { Phase } from '../shared/board.ts';
 import { ActionSender } from './ActionSender.ts';
 import { type LiveBoard, followBoard } from './api.ts';
+import { AssumptionTicks } from './AssumptionTicks.ts';
+import { CommentDrafts } from './CommentDrafts.ts';
 import { focusOtherAnswer, renderDecide } from './decide.ts';
 import { DetailPanel } from './detail.ts';
+import { Drafts } from './Drafts.ts';
 import { ExploreView } from './explore/ExploreView.ts';
 import { HelpPanel } from './HelpPanel.ts';
 import { partOf } from './markup.ts';
@@ -19,8 +22,8 @@ const FIELDS = 'input, textarea, [contenteditable="true"]';
 
 let board: LiveBoard | null = null;
 
-/** Text typed in Decide but not sent yet. */
-const drafts = new Map<string, string>();
+/** What User typed or ticked in Decide and Plan but has not sent yet. */
+const unsent = { drafts: new Drafts(), assumptionTicks: new AssumptionTicks(), commentDrafts: new CommentDrafts() };
 
 const connectionNote = partOf(document, '#connection');
 const topic = partOf(document, '#topic');
@@ -92,14 +95,15 @@ function renderPhase(shown: LiveBoard): void {
   phaseGate.refresh(shown, act);
   researchPanel.render(shown);
   detailPanel.render(shown);
-
-  if (shown.phase === 'decide') renderDecide(decideView, phaseContext(shown));
-
-  if (shown.phase === 'plan') renderPlan(planView, phaseContext(shown));
+  renderDecideOrPlan(shown);
 }
 
-function phaseContext(shown: LiveBoard): PhaseContext {
-  return { board: shown, act, drafts, showResearch, rerender: () => renderDecide(decideView, phaseContext(shown)) };
+function renderDecideOrPlan(shown: LiveBoard): void {
+  const context: PhaseContext = { board: shown, act, ...unsent, showResearch, rerender: () => board && renderDecideOrPlan(board) };
+
+  if (shown.phase === 'decide') renderDecide(decideView, context);
+
+  if (shown.phase === 'plan') renderPlan(planView, context);
 }
 
 function showResearch(researchIds: string[]): void {

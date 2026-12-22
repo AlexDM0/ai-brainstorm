@@ -241,6 +241,7 @@ phase, by tab or in words; when User says to start deciding and the board is not
   `author: "owner"` (send the other options along: a new list replaces the old one, and an answer that names an option
   that is gone is cleared); a wrong question is reworded (`updateDecision` `title`), split (`addDecision`) or dropped; a fact
   to check sets `waitingOn` until it returns; "park it" is `parkDecision`.
+  User can also send an answer to a point that you decided while User was typing. Then the new answer is the valid one.
 - **Settling.** Only what User settled in words is decided: then `decide` with the `outcome` as User settled it, in
   one line, and the chosen `option`. After each answer, update the points it changed (moot ones `dropDecision`,
   reworded ones `updateDecision`, new ones `addDecision`) and say in the chat what changed in the list.
@@ -259,7 +260,8 @@ end with `setPlanProgress` null. Fold the working assumptions into the text, not
 User comments on parts of the plan from the page; each comment arrives as a watcher line (`commented on the plan (C1)
 at "…": …`) and shows under its block with a spinner. Answer it by rewriting the plan in place (`setPlan`, plus
 `plan.md` and a line in `history.md`), then `resolvePlanComment` so it disappears. If the comment opens a question
-instead, say so in the chat and leave it open. Cite decisions as `#D3` next to the
+instead, say so in the chat and leave it open. The quoted text can be from before your last rewrite, because User keeps
+typing while the plan changes. Cite decisions as `#D3` next to the
 sentence they support, mark what is not settled with `[Proposed]` or `[Open]` inside the prose and tables, and on a
 later rewrite pass a one-line `updatedNote`. The page offers ending choices; a choice User makes there
 (`/api/changes` shows `ended the session: …`) answers brainstorm's ending step 2.

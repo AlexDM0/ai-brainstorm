@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { decisionCardMarkup, decisionRowMarkup, optionCard } from './decide.ts';
+import { answerDraftKeys, decisionCardMarkup, decisionRowMarkup, hasUnsentAnswer, optionCard } from './decide.ts';
+import { Drafts } from './Drafts.ts';
 import { exampleBoard } from './explore/testing/ExampleBoard.ts';
 import { exampleDecision, exampleOption } from './testing/ExampleDecision.ts';
 import { HOSTILE_AUTHOR, HOSTILE_TEXT, hostileTextIsLive } from './testing/HostileText.ts';
 
-/** Board files are stored text, so the values that look like ours, such as a number, a key or an author, are escaped too. */
+/** Board files are stored text, so the values that look like ours, such as a number, a key or an author, are escaped too. An answer that is not sent keeps its form on the card, or its text is lost. */
 
 const hostileOption = exampleOption(HOSTILE_TEXT, { author: HOSTILE_AUTHOR, caseFor: HOSTILE_TEXT });
 
@@ -36,5 +37,23 @@ describe('the markup of a decision', () => {
     const decision = exampleDecision('D1', { illustration: '<svg></svg></div>' });
 
     expect(decisionCardMarkup(exampleBoard({ decisions: [decision] }), decision)).toContain('<div class="illustration"></div>');
+  });
+});
+
+describe('hasUnsentAnswer', () => {
+  test('is true for a typed text or a chosen option, of that decision only', () => {
+    const drafts = new Drafts();
+    drafts.set(answerDraftKeys('D1').remarkKey, 'Neither');
+    drafts.set(answerDraftKeys('D2').choiceKey, 'B');
+
+    expect(['D1', 'D2', 'D3'].map((id) => hasUnsentAnswer(drafts, id))).toEqual([true, true, false]);
+  });
+
+  test('is false once User took both back', () => {
+    const drafts = new Drafts();
+    drafts.set(answerDraftKeys('D1').remarkKey, ' ');
+    drafts.set(answerDraftKeys('D1').choiceKey, '');
+
+    expect(hasUnsentAnswer(drafts, 'D1')).toBe(false);
   });
 });

@@ -212,6 +212,13 @@ the top-right corner; click them or press `Q` to open them. The legend opens fro
 switch to Explore, Decide and Plan, or `1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started;
 in Decide, `Tab` types in Other.
 
+`Enter` presses the button that has the focus. When the page asks about a cut and no button has it, `Enter` confirms the cut.
+
+An answer or a comment on the plan stays on the page, with its text and choice, until the server took it: a change of the
+board or a failed request does not remove it. An answer that is not sent yet stays below the outcome when Claude settles its
+decision. A comment stays with its block when the plan moves around it. An unticked assumption stays unticked; when Claude
+replaces its text, each new assumption in the list starts unticked.
+
 ### The Model step
 
 The step starts when the owner asks Claude for it, or presses Decide while there are no decisions yet and chooses "Model the

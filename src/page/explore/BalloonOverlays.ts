@@ -34,11 +34,13 @@ export function cutNotice({ idea, to, dependents, onKeep, onCut }: CutNoticeOpti
     ? `<section class="claude-callout"><div class="claude-heading">${authorDot('claude')}Claude</div><p>${escapeHtml(idea.cutObjection)}</p></section>`
     : '';
 
+  const focusKey = (answer: string) => escapeHtml(`${answer} ${to} ${idea.id}`);
+
   const element = htmlElement(`<div class="popover" role="dialog">
     <h3>${escapeHtml(idea.label)} ${escapeHtml(placeTitles[to].toLowerCase())}?</h3>
     <p>${dependentsSentence(dependents)}</p>
     ${objection}
-    <div class="actions"><button type="button" class="button" data-answer="keep">Keep</button><button type="button" class="button" data-answer="cut">Cut anyway</button></div>
+    <div class="actions"><button type="button" class="button" data-answer="keep" data-focus-key="${focusKey('keep')}">Keep</button><button type="button" class="button" data-answer="cut" data-focus-key="${focusKey('cut')}">Cut anyway</button></div>
   </div>`);
 
   partOf(element, '[data-answer="keep"]').addEventListener('click', onKeep);
