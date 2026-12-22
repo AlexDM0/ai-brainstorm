@@ -49,6 +49,35 @@ describe('undoSketchStep', () => {
     expect(transaction.touched).toEqual([]);
   });
 
+  describe('of a sketch with models', () => {
+    const run = lines('interface Run {', '  id: string', '}');
+    const note = lines('interface Note {', '  text: string', '}');
+    const noteWithAuthor = lines('interface Note {', '  text: string', '  author: Person', '}');
+    const sourceOf = (...models: string[]) => models.join('\n\n');
+
+    test.each([
+      ['leaves a model whole that the action added and Claude changed', run, sourceOf(run, note), sourceOf(run, noteWithAuthor), sourceOf(run, noteWithAuthor)],
+      ['takes a model out that the action added', run, sourceOf(run, note), sourceOf(noteWithAuthor.replace('Note', 'Goal'), run, note), sourceOf(noteWithAuthor.replace('Note', 'Goal'), run)],
+      ['brings no field and no model back when Claude deleted the model', sourceOf(run, noteWithAuthor), sourceOf(run, note), run, run],
+    ])('%s', (_, before, after, current, expected) => {
+      const transaction = transactionOn([sketch('Loop', current)]);
+
+      expect(undoSketchStep(transaction, sketchUndoStepFor([sketch('Loop', before)], [sketch('Loop', after)], ['Loop']))).toEqual(['Loop']);
+      expect(transaction.board.sketches[0]?.source).toBe(expected);
+    });
+
+    test('brings no model back that Claude deleted when it gives a reference its old name', () => {
+      const planOf = (codeName: string) => sourceOf(`interface Plan {\n  aim: ${codeName}.Aim\n}`, `interface Note {\n  about: ${codeName}.Aim\n}`);
+      const before = [sketch('Goal', ''), sketch('Plan', planOf('Goal'))];
+      const after = [sketch('Goal', '', { name: 'Target', codeName: 'Target' }), sketch('Plan', planOf('Target'))];
+      const [plan = ''] = planOf('Target').split('\n\n');
+      const transaction = transactionOn([...after.slice(0, 1), sketch('Plan', plan)]);
+      undoSketchStep(transaction, sketchUndoStepFor(before, after, ['Goal', 'Plan']));
+
+      expect(transaction.board.sketches[1]?.source).toBe(plan.replace('Target', 'Goal'));
+    });
+  });
+
   test('keeps an added sketch that changed since, and removes one that did not', () => {
     const after = [sketch('Loop', ''), sketch('Plan', '')];
     const transaction = transactionOn([sketch('Loop', 'proposed'), sketch('Plan', '', { revision: 2 })]);

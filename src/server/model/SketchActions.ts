@@ -1,5 +1,5 @@
 import { sketchCodeName } from '../../lib/model-language/ModelLanguageInterface.ts';
-import { changedLines, revertLines, withLineFeeds } from '../../lib/source-lines/SourceLinesInterface.ts';
+import { changedLines, modelNamesIn, revertChange, withLineFeeds } from '../../lib/source-lines/SourceLinesInterface.ts';
 import type { Action, Board, Sketch, SketchChange } from '../../shared/board.ts';
 import { mergeTypedSource, mergeUnlessClash, sourceOnPage } from '../../shared/MergeTypedSource.ts';
 import type { KnownSource, SketchAction, SketchActionType, SketchEvent, SketchTransaction } from './@types/SketchActionTypes.ts';
@@ -141,7 +141,7 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
 
       if (!answered && source === sketch.source) throw new SketchRefusedError({ reason: 'nothingChanged', name: sketch.name });
       transaction.touch('sketch', sketch.id);
-      const proposal = { state: 'proposed', result, ...changedLines(sketch.source, source) } as const;
+      const proposal = { state: 'proposed' as const, result, ...changedLines(sketch.source, source), modelNames: modelNamesIn(sketch.source, source) };
       const change: SketchChange = answered ?? { id: nextChangeId(transaction), said: null, about: null, ...proposal };
 
       if (answered) Object.assign(answered, proposal);
@@ -162,10 +162,11 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
     case 'undoSketchChange': {
       const { sketch, change } = proposedChange(transaction, action.change);
       transaction.touch('sketch', sketch.id);
-      sketch.source = revertLines(sketch.source, change.added, change.removed);
+      const { source, modelsThatStay } = revertChange(sketch.source, change);
+      sketch.source = source;
       change.state = 'undone';
 
-      return { kind: 'changeUndone', change: change.id, name: sketch.name };
+      return { kind: 'changeUndone', change: change.id, name: sketch.name, modelsThatStay };
     }
   }
 }

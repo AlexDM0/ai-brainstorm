@@ -7,6 +7,9 @@ import { SketchNameUtil } from './utils/SketchNameUtil.ts';
 const REFERENCE_OR_LINE_END = /(\n|[\p{L}\p{M}\p{N}_$]+(?:[^\S\n]*\.[^\S\n]*[\p{L}\p{M}\p{N}_$]+)+)/u;
 const LINE_END_PART = '\u0000';
 
+/** An undo takes an action back; it brings no model back that was deleted after the action. */
+const DELETED_SINCE = { deletedByMine: 'staysDeleted' } as const;
+
 /** A sketch as it was before and after one of User's actions; null where it did not exist. */
 interface SketchImages {
   before: Sketch | null;
@@ -136,7 +139,7 @@ function revertedSketch(current: Sketch, before: Sketch, after: Sketch): Sketch 
   return {
     ...current,
     name:    current.name === after.name ? before.name : current.name,
-    source:  current.source === after.source ? before.source : mergeSources(after.source, current.source, before.source),
+    source:  current.source === after.source ? before.source : mergeSources(after.source, current.source, before.source, DELETED_SINCE),
     changes: revertedChanges(current.changes, before.changes, after.changes),
   };
 }
@@ -161,7 +164,7 @@ function withRestoredReferences(sketch: Sketch, renamed: Sketch, restored: Sketc
 function mergedReferences(base: string, mine: string, theirs: string): string {
   const [baseParts, mineParts, theirParts] = [base, mine, theirs].map(partPerLine);
 
-  return mergeSources(baseParts ?? '', mineParts ?? '', theirParts ?? '').split('\n').join('').replaceAll(LINE_END_PART, '\n');
+  return mergeSources(baseParts ?? '', mineParts ?? '', theirParts ?? '', DELETED_SINCE).split('\n').join('').replaceAll(LINE_END_PART, '\n');
 }
 
 /** Puts each dotted reference, each line end and the text between them on a line of its own. */

@@ -29,6 +29,12 @@ describe('changedSides', () => {
     expect(added.lines).not.toContain('  origin: {');
   });
 
+  test('shows the old name of a model when a field got another parent too', () => {
+    const { removed } = changedSides(changeBetween(BEFORE, AFTER.replace('Run', 'Attempt')), AFTER.replace('Run', 'Attempt'), parseSketch(AFTER.replace('Run', 'Attempt')));
+
+    expect(removed.lines.join('\n')).toBe(BEFORE);
+  });
+
   test('falls back on the recorded lines when the source was edited since', () => {
     const edited = AFTER.replace('link', 'address');
     const { added } = changedSides(changeBetween(BEFORE, AFTER), edited, parseSketch(edited));

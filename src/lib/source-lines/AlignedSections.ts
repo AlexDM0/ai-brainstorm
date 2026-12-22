@@ -1,5 +1,5 @@
 import { commonLines } from './CommonLines.ts';
-import { type ModelBlock, modelBlocks } from './ModelBlocks.ts';
+import { hasOnlyWholeModels, type LineRange, type ModelBlock, modelBlocks } from './ModelBlocks.ts';
 import { pairedModels } from './PairedModels.ts';
 
 /** A part of `before` and the part of `after` to compare it with. One of them is empty when a model was added or deleted. */
@@ -12,18 +12,11 @@ export interface AlignedSection {
   isModel:     boolean;
 }
 
-interface LineRange {
-  start: number;
-  end:   number;
-}
-
 /** A line outside the models, or a whole model that only one side has: `key` is then equal to nothing else. */
 interface Unit extends LineRange {
   key:     string | symbol;
   isModel: boolean;
 }
-
-const COMMENT = /^\s*(?:\/\/|\/?\*)/;
 
 /**
  * Cuts two sources into parts that belong together, so that no line is ever compared with a line of another model. A bracket or
@@ -38,16 +31,6 @@ export function alignedSections(before: readonly string[], after: readonly strin
   const onlyGrewOrShrank = comparedLines < shorterLength && commonLines(before, after).length === shorterLength;
 
   return onlyGrewOrShrank ? [{ beforeStart: 0, beforeEnd: before.length, afterStart: 0, afterEnd: after.length, isModel: false }] : sections;
-}
-
-/** Each model closed and there once, with nothing but blank lines and comments between them. */
-function hasOnlyWholeModels(lines: readonly string[]): boolean {
-  const models = modelBlocks(lines);
-  const linesInModels = new Set(models.flatMap(({ start, end }) => Array.from({ length: end - start }, (_, index) => start + index)));
-
-  return models.every(({ isClosed }) => isClosed)
-    && new Set(models.map(({ name }) => name)).size === models.length
-    && lines.every((line, index) => linesInModels.has(index) || !line.trim() || COMMENT.test(line));
 }
 
 function sectionsByModel(before: readonly string[], after: readonly string[]): AlignedSection[] {
@@ -96,9 +79,9 @@ function sectionsOfUnits(before: Unit[], after: Unit[], range: Omit<AlignedSecti
 
   const addChanged = (beforeEnd: number, afterEnd: number, removed: Unit[], added: Unit[]) => {
     const changed = { beforeStart, beforeEnd, afterStart, afterEnd, isModel: false };
-    const areOtherModels = [removed, added].every((units) => units.some(({ isModel }) => isModel));
+    const isDeletedModel = added.length > 0 && removed.some(({ isModel }) => isModel);
 
-    if (areOtherModels) sections.push({ ...changed, beforeEnd: beforeStart }, { ...changed, afterStart: afterEnd });
+    if (isDeletedModel)sections.push({ ...changed, beforeEnd: beforeStart }, { ...changed, afterStart: afterEnd });
     else if (removed.length + added.length > 0) sections.push(changed);
   };
 

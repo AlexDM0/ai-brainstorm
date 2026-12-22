@@ -52,6 +52,15 @@ describe('changedLines', () => {
     expect(added[0]?.before[0]).toBe('interface Run {');
   });
 
+  test('names the model of a line only when its first line changed too', () => {
+    const before = 'interface Run {\n  id: string\n  minutes: number\n}';
+    const inModelOf = (after: string) => changedLines(before, after).removed.map(({ text, inModel }) => [text, inModel]);
+
+    expect(inModelOf('interface Run {\n  id: string\n}')).toEqual([['  minutes: number', undefined]]);
+    expect(inModelOf('interface Attempt {\n  id: string\n  minutes: number\n}')).toEqual([['interface Run {', ['Run', 'Attempt']]]);
+    expect(inModelOf('interface Attempt {\n  id: string\n  minutes: number\n')).toEqual([['interface Run {', undefined], ['}', undefined]]);
+  });
+
   test('finds no change between equal sources', () => {
     expect(changedLines('a\nb', 'a\nb')).toEqual({ added: [], removed: [] });
   });

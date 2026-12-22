@@ -33,7 +33,12 @@ function eventSentence(event: SketchEvent): string {
 
     case 'changeKept': return `kept ${event.change} in the sketch "${event.name}"`;
 
-    case 'changeUndone': return `undid ${event.change} in the sketch "${event.name}"`;
+    case 'changeUndone': {
+      const stays = event.modelsThatStay.length === 1 ? 'stays, since it' : 'stay, since they';
+      const staysNote = event.modelsThatStay.length === 0 ? '' : `; ${event.modelsThatStay.join(', ')} ${stays} changed after ${event.change}`;
+
+      return `undid ${event.change} in the sketch "${event.name}"${staysNote}`;
+    }
   }
 }
 

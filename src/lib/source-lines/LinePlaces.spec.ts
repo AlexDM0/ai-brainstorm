@@ -67,6 +67,24 @@ describe('a line of a model that is still there', () => {
   });
 });
 
+describe('a line of a model that is not there any more', () => {
+  const line = { text: '  user: string', before: ['interface Stage {', '  id: string', '  key: string'] };
+  const lines = SourceLineUtil.toSourceLines(['interface Note {', '  id: string', '  key: string', '  user: string', '}']);
+
+  test('is looked for only in a model with a name that is new since', () => {
+    expect(placeOfRemovedLine(lines, line, -1, ['Stage'])).toBe(3);
+    expect(placeOfRemovedLine(lines, line, -1, ['Stage', 'Note'])).toBeNull();
+    expect(placeOfAddedLine(lines, line, -1, undefined, ['Stage', 'Note'])).toBeNull();
+  });
+
+  test('is known by the names that came with it', () => {
+    const inNote = { text: '  user: string', before: [], inModel: ['Stage', 'Note'] };
+
+    expect(placeOfAddedLine(lines, { ...inNote, before: ['  id: string', '  key: string'] }, -1)).toBe(3);
+    expect(placeOfRemovedLine(lines, { ...inNote, inModel: ['Stage', 'Goal'] }, -1, ['Stage', 'Goal', 'Note'])).toBeNull();
+  });
+});
+
 describe('placeBelow', () => {
   test('passes lines typed into the same block', () => {
     expect(placeBelow(SourceLineUtil.toSourceLines(['  a: {', '    b: string', '  }', '}']), -1, '}')).toBe(3);

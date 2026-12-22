@@ -132,7 +132,53 @@ describe('mergeSources', () => {
     expect(merged).toContain(theirs);
   });
 
-  test.each([['one field', '  id: string\n'], ['no field', '']])('adds a field to a model with %s that the other side only renamed', (_, field) => {
+  describe('a model that one side deleted', () => {
+    const [run, stage] = BASE.split('\n\n');
+    const goal = 'interface Goal {\n  aim: string\n}';
+    const base = `${BASE}\n\n${goal}`;
+    const changedStage = 'interface Stage {\n  id: string\n  user: string\n}';
+    const withUser = base.replace(stage ?? '', changedStage);
+
+    test.each([
+      ['a field was added', changedStage],
+      ['a field was changed', 'interface Stage {\n  id: number\n}'],
+      ['it got a new name', 'interface Step {\n  id: string\n}'],
+    ])('stays whole when on the other side %s', (_, changed) => {
+      const withChange = base.replace(stage ?? '', changed);
+      const withoutStage = `${run}\n\n${goal}`;
+
+      expect(mergeSources(base, withoutStage, withChange)).toBe(withChange);
+      expect(mergeSources(base, withChange, withoutStage)).toBe(withChange);
+    });
+
+    test('stays alone when the models beside it were deleted too', () => {
+      expect(mergeSources(base, '', withUser).trim()).toBe(changedStage);
+      expect(mergeSources(base, withUser, run ?? '')).toBe(`${run}\n\n${changedStage}`);
+    });
+
+    test('is deleted when the other side changed only other models', () => {
+      const withAim = base.replace('aim: string', 'aim: Aim');
+      const expected = `${run}\n\n${goal.replace('aim: string', 'aim: Aim')}`;
+
+      expect(mergeSources(base, `${run}\n\n${goal}`, withAim)).toBe(expected);
+      expect(mergeSources(base, withAim, `${run}\n\n${goal}`)).toBe(expected);
+    });
+
+    test('stays deleted in an undo when mine deleted it', () => {
+      expect(mergeSources(base, `${run}\n\n${goal}`, withUser, { deletedByMine: 'staysDeleted' })).toBe(`${run}\n\n${goal}`);
+      expect(mergeSources(base, withUser, `${run}\n\n${goal}`, { deletedByMine: 'staysDeleted' })).toBe(withUser);
+    });
+
+    test('takes a change along when the other side moved it', () => {
+      const moved = `${stage}\n\n${run}\n\n${goal}`;
+      const expected = `${changedStage}\n\n${run}\n\n${goal}`;
+
+      expect(mergeSources(base, moved, withUser)).toBe(expected);
+      expect(mergeSources(base, withUser, moved)).toBe(expected);
+    });
+  });
+
+  test.each([['one field','  id: string\n'], ['no field', '']])('adds a field to a model with %s that the other side only renamed', (_, field) => {
     const sourceOf = (name: string, added = '') => `interface ${name} {\n${field}${added}}\n\ninterface Stage {\n  id: string\n}`;
     const withUser = sourceOf('Run', '  user: string\n');
     const merged = sourceOf('Attempt', '  user: string\n');

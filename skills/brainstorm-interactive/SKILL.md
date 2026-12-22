@@ -187,7 +187,7 @@ model Lesson selected: "…"`, and the page shows it as waiting until Claude ans
      "source": "interface Lesson {\n  title: string\n  author: Person\n}\n\ninterface Person {\n  name: string\n}"}]
    JSON
    ```
-3. What User typed meanwhile is merged with it. A 400 that the sketch is newer than `basedOn` means User changed the same
+3. What User typed meanwhile is merged with it. A model that you delete stays when User changed it meanwhile. A 400 that the sketch is newer than `basedOn` means User changed the same
    lines: read it again, put the change on top of the
    new source, and send that. Never resend the old source with a new number: it would wipe out what User typed.
 
@@ -202,7 +202,8 @@ back with the answer as `result`. For a change that comes out of the chat, leave
 - **A second sketch** (`addSketch`, `duplicateSketch`) is for another subject, or for a competing shape of the same data.
   Name competing ones for what sets them apart.
 - **Keep and undo** are User's verdict (`kept M3 …`, `undid M3 …`). Do not send them, and do not propose an undone change
-  again unless User comes back to it.
+  again unless User comes back to it. `undid M3 …; Note stays …` means that User typed in the added model Note, so it is
+  still in the sketch: leave it there.
 - Say nothing in the chat about a change the page already shows; speak only when it raises a question.
 
 Moving on is User's: "Draft the decisions" on the page, or in words. Open points and competing sketches then feed the

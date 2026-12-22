@@ -78,16 +78,18 @@ export type SketchChangeState = 'waiting' | 'proposed' | 'kept' | 'undone';
 /** Something said about a sketch, and what Claude made of it. */
 export interface SketchChange {
   /** `M1`, `M2`, … across all sketches, never reused. */
-  id:      string;
+  id:          string;
   /** User's words; null when Claude changed the sketch from the conversation in the chat. */
-  said:    string | null;
+  said:        string | null;
   /** The model User had selected while saying it. */
-  about:   string | null;
-  state:   SketchChangeState;
+  about:       string | null;
+  state:       SketchChangeState;
   /** What Claude did, in one line. */
-  result:  string | null;
-  added:   ChangedLine[];
-  removed: ChangedLine[];
+  result:      string | null;
+  added:       ChangedLine[];
+  removed:     ChangedLine[];
+  /** The models in the sketch right before and after the change; absent in a change from an earlier version. */
+  modelNames?: string[];
 }
 
 /** A named set of models, written as TypeScript-flavoured pseudocode. */

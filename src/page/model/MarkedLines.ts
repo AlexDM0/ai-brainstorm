@@ -22,7 +22,7 @@ export interface MarkedLine {
 /** Every line of a sketch with what stands beside it, the most pressing note first. */
 export function markedLines(reading: SketchReading, readings: SketchReading[]): MarkedLine[] {
   const { sketch, parsed } = reading;
-  const proposedLines = new Set(sketch.changes.flatMap((change) => (change.state === 'proposed' ? locateAddedLines(sketch.source, change.added) : [])));
+  const proposedLines = new Set(sketch.changes.flatMap((change) => (change.state === 'proposed' ? locateAddedLines(sketch.source, change.added, change.modelNames) : [])));
   const outsideReferences = outsideReferencesTo(sketch.id, readings);
 
   const noteFor = (tokens: Token[], line: number): LineNote | null => {

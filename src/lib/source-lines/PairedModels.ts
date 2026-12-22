@@ -1,7 +1,7 @@
 import { commonLines } from './CommonLines.ts';
 import type { ModelBlock } from './ModelBlocks.ts';
 
-type ModelPair = [before: ModelBlock, after: ModelBlock];
+export type ModelPair = [before: ModelBlock, after: ModelBlock];
 
 /** One shared line proves nothing: nearly every model has an `id`. */
 const REQUIRED_LINES_IN_RENAMED_MODEL = 2;

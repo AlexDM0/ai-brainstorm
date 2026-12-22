@@ -1,21 +1,24 @@
-import { alignedSections } from './AlignedSections.ts';
+import type { LineEdit } from './@types/LineEditTypes.ts';
+import type { AlignedSection } from './AlignedSections.ts';
 import { commonLines } from './CommonLines.ts';
 import { declaredName } from './DeclaredName.ts';
+import { type ModelBlock, modelBlocks } from './ModelBlocks.ts';
+import { SideOfMerge } from './SideOfMerge.ts';
 
-/** Replaces the lines from `start` up to `end`: an insertion when those are the same, a deletion when `lines` is empty. */
-interface LineEdit {
-  start:         number;
-  end:           number;
-  lines:         string[];
-  isWithinModel: boolean;
+type LineReplacement = Omit<LineEdit, 'modelStart'>;
+
+interface MergeOptions {
+  /** What becomes of a model that mine deleted and theirs changed. An undo brings no model back that was deleted since. */
+  deletedByMine: 'staysWhenChanged' | 'staysDeleted';
 }
-
-type LineReplacement = Omit<LineEdit, 'isWithinModel'>;
 
 const FIELD = /^\s*(?:readonly\s+)?(?<name>[^\s:?]+)\??\s*:/;
 
-/** Three-way by line: both sets of edits to `base`, and `mine` where both changed the same line. Theirs is applied edit by whole edit or not at all. */
-export function mergeSources(base: string, mine: string, theirs: string): string {
+/**
+ * Three-way by line: both sets of edits to `base`, and `mine` where both changed the same line. Theirs is applied edit by whole edit or
+ * not at all. A model that one side deleted and the other side changed stays whole, with the change in it.
+ */
+export function mergeSources(base: string, mine: string, theirs: string, options: MergeOptions = { deletedByMine: 'staysWhenChanged' }): string {
   if (mine === theirs || theirs === base) return mine;
 
   if (mine === base) return theirs;
@@ -23,15 +26,18 @@ export function mergeSources(base: string, mine: string, theirs: string): string
   if (!base.trim() && mine.trim() && theirs.trim()) return `${mine.trimEnd()}\n\n${theirs.trimStart()}`;
 
   const baseLines = base.split('\n');
-  // Only mine is split: their edit has to stay whole, or a model gets deleted around something that mine added to it.
-  const allMyEdits = editsBetween(baseLines, mine.split('\n')).flatMap(splitByLine);
-  const theirEdits = editsBetween(baseLines, theirs.split('\n')).filter((theirEdit) => !allMyEdits.some((myEdit) => overlap(myEdit, theirEdit) || beginsWithInsertion(myEdit, theirEdit)));
+  const mySide = sideOfMerge(baseLines, mine.split('\n'));
+  const theirSide = sideOfMerge(baseLines, theirs.split('\n'));
+  settleModels(baseLines, mySide, theirSide, options);
+  // Only mine is split by line: their edit has to stay whole, or a model gets deleted around something that mine added to it.
+  const allMyEdits = mySide.edits.flatMap(splitByLine);
+  const theirEdits = theirSide.edits.filter((theirEdit) => !allMyEdits.some((myEdit) => overlap(myEdit, theirEdit) || beginsWithInsertion(myEdit, theirEdit)));
   const myEdits = allMyEdits.filter((myEdit) => !theirEdits.some((theirEdit) => beginsWithInsertion(theirEdit, myEdit)));
   const merged: string[] = [];
   let position = 0;
 
   // The sort is stable: at one spot an insertion comes before a replacement, the end of an unclosed model before what follows it, and mine before theirs.
-  for (const { start, end, lines } of [...myEdits, ...theirEdits].sort((a, b) => a.start - b.start || a.end - b.end || Number(b.isWithinModel) - Number(a.isWithinModel))) {
+  for (const { start, end, lines } of [...myEdits, ...theirEdits].sort((a, b) => a.start - b.start || a.end - b.end || Number(b.modelStart !== null) - Number(a.modelStart !== null))) {
     merged.push(...baseLines.slice(position, start), ...lines);
     position = end;
   }
@@ -39,11 +45,48 @@ export function mergeSources(base: string, mine: string, theirs: string): string
   return [...merged, ...baseLines.slice(position)].join('\n');
 }
 
-function editsBetween(base: string[], other: string[]): LineEdit[] {
-  return alignedSections(base, other).flatMap(({ beforeStart, beforeEnd, afterStart, afterEnd, isModel }) =>
+/** Decides for each model that a side deleted or moved if it stays, where, and with what in it. Without this, its new lines would end up outside a model. */
+function settleModels(baseLines: string[], mySide: SideOfMerge, theirSide: SideOfMerge, { deletedByMine }: MergeOptions): void {
+  const models = modelBlocks(baseLines);
+  const linesInBase = (model: ModelBlock) => baseLines.slice(model.start, model.end).join('\n');
+
+  for (const model of models) {
+    const isMineInPlace = mySide.hasInPlace(model);
+    const isTheirsInPlace = theirSide.hasInPlace(model);
+
+    if (isMineInPlace && isTheirsInPlace) continue;
+    const [myLines, theirLines] = [mySide.linesOf(model), theirSide.linesOf(model)];
+
+    if (!myLines || !theirLines) {
+      const [deletingSide, otherSide, otherLines] = myLines ? [theirSide, mySide, myLines] : [mySide, theirSide, theirLines];
+      const isChanged = otherLines !== null && (otherLines.join('\n') !== linesInBase(model) || otherSide.hasEditsIn(model));
+      const stays = isChanged && (deletingSide === theirSide || deletedByMine === 'staysWhenChanged');
+
+      if (!stays) {
+        otherSide.dropEditsIn(model);
+        otherSide.replaceMoved(model, null);
+      } else if (otherSide.hasInPlace(model)) deletingSide.keepInPlace(model, models);
+      continue;
+    }
+
+    const merged = mergeSources(linesInBase(model), myLines.join('\n'), theirLines.join('\n')).split('\n');
+    const [movingSide, otherSide] = isMineInPlace ? [theirSide, mySide] : [mySide, theirSide];
+    movingSide.replaceMoved(model, merged);
+    otherSide.dropEditsIn(model);
+    otherSide.replaceMoved(model, null);
+  }
+
+  mySide.cutDeletions(models);
+  theirSide.cutDeletions(models);
+}
+
+function sideOfMerge(base: string[], other: string[]): SideOfMerge {
+  const editsOf = ({ beforeStart, beforeEnd, afterStart, afterEnd, isModel }: AlignedSection) =>
     stretchesBetween(base.slice(beforeStart, beforeEnd), other.slice(afterStart, afterEnd))
       .flatMap(({ start, end, lines }) => editsWithin(beforeStart + start, base.slice(beforeStart + start, beforeStart + end), lines))
-      .map((edit) => ({ ...edit, isWithinModel: isModel })));
+      .map((edit) => ({ ...edit, modelStart: isModel ? beforeStart : null }));
+
+  return new SideOfMerge(base, other, editsOf);
 }
 
 /** Tells an edited line from added and deleted ones: it has the same subject, or as many lines went as came. */

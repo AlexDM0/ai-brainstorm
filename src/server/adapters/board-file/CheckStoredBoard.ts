@@ -51,16 +51,17 @@ const decision = objectWith({
   revision,
 });
 
-const changedLines = optional(listOf(objectWith({ text, before: listOf(text) })));
+const changedLines = optional(listOf(objectWith({ text, before: listOf(text), inModel: optionalTexts })));
 
 const sketchChange = objectWith({
-  id:      text,
-  said:    optionalText,
-  about:   optionalText,
-  state:   oneOf(['waiting', 'proposed', 'kept', 'undone']),
-  result:  optionalText,
-  added:   changedLines,
-  removed: changedLines,
+  id:         text,
+  said:       optionalText,
+  about:      optionalText,
+  state:      oneOf(['waiting', 'proposed', 'kept', 'undone']),
+  result:     optionalText,
+  added:      changedLines,
+  removed:    changedLines,
+  modelNames: optionalTexts,
 });
 
 const sketch = objectWith({ id: text, name: text, codeName: text, source: text, changes: optional(listOf(sketchChange)), revision, acceptedEditIds: optionalTexts });

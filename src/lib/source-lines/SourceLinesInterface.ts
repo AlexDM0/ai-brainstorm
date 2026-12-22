@@ -6,7 +6,9 @@ export { commonLines } from './CommonLines.ts';
 
 export { declaredName } from './DeclaredName.ts';
 
-export { locateAddedLines, revertLines } from './RevertLines.ts';
+export { modelNamesIn } from './ModelBlocks.ts';
+
+export { locateAddedLines, revertChange, revertLines } from './RevertLines.ts';
 
 export { mergeSources } from './MergeSources.ts';
 

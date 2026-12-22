@@ -1,17 +1,18 @@
 import type { ChangedLine, SourceLine } from './@types/SourceLineTypes.ts';
 import { contextResemblanceOf, isRightBelowContext } from './ContextResemblance.ts';
 import { declaredName } from './DeclaredName.ts';
-import { modelAround, modelBlocks } from './ModelBlocks.ts';
+import { canStandOutsideModels, hasOnlyWholeModels, modelAround, modelBlocks } from './ModelBlocks.ts';
 import { SourceIndex } from './SourceIndex.ts';
 import { NestingUtil } from './utils/NestingUtil.ts';
 
 /**
  * Where an added line is now. `after` is the place of the change before it: on a tie the first place below that wins.
- * A caller that looks for many lines in the same source gives one index for all of them.
+ * A caller that looks for many lines in the same source gives one index for all of them. `modelNames` are the models that were there at the
+ * time of the change: one of those is never taken for the model of the line with a new name.
  */
-export function placeOfAddedLine(lines: SourceLine[], line: ChangedLine, after: number, index: SourceIndex = new SourceIndex(lines)): number | null {
+export function placeOfAddedLine(lines: SourceLine[], line: ChangedLine, after: number, index: SourceIndex = new SourceIndex(lines), modelNames?: readonly string[]): number | null {
   const candidates = index.placesOf(line.text).filter((candidate) => !lines[candidate]?.changed);
-  const place = bestPlace(lines, line, after, candidates, true, index);
+  const place = bestPlace(lines, line, after, candidates, true, index, modelNames);
 
   if (place !== null) return place;
 
@@ -20,10 +21,10 @@ export function placeOfAddedLine(lines: SourceLine[], line: ChangedLine, after: 
 }
 
 /** Where a removed line was: the index it gets when it is put back. */
-export function placeOfRemovedLine(lines: SourceLine[], line: ChangedLine, after: number): number | null {
+export function placeOfRemovedLine(lines: SourceLine[], line: ChangedLine, after: number, modelNames?: readonly string[]): number | null {
   const candidates = [...lines.keys(), lines.length].filter((place) => !lines[place]?.changed);
 
-  return bestPlace(lines, line, after, candidates, false, new SourceIndex(lines));
+  return bestPlace(lines, line, after, candidates, false, new SourceIndex(lines), modelNames);
 }
 
 /** The next line of the same change: right below the previous one, or further down in the same block. */
@@ -46,25 +47,44 @@ export function placeBelow(lines: SourceLine[], previous: number, text: string):
   return null;
 }
 
-/** Leaves only the places in the model that the line belongs to. Without a model of that name, it was renamed or deleted, and each place counts. */
-function placesInOwnModel(line: ChangedLine, candidates: number[], { models }: SourceIndex): number[] {
-  const ownName = modelAround(modelBlocks(line.before), line.before.length)?.name;
+/** Leaves only the places in the model that the line belongs to. Without a model of that name it was deleted or renamed, and then only a model with a new name can be it. */
+function placesInOwnModel(line: ChangedLine, candidates: number[], { models }: SourceIndex, modelNames: readonly string[] | undefined): number[] {
+  const nameAbove = modelAround(modelBlocks(line.before), line.before.length)?.name;
+  const ownNames = line.inModel ?? (nameAbove === undefined ? [] : [nameAbove]);
 
-  if (ownName === undefined || declaredName(line.text) !== null || models.every(({ name }) => name !== ownName)) return candidates;
+  if (ownNames.length === 0 || declaredName(line.text) !== null) return candidates;
 
-  return candidates.filter((place) => modelAround(models, place)?.name === ownName);
+  if (models.some(({ name }) => ownNames.includes(name))) return candidates.filter((place) => ownNames.includes(modelAround(models, place)?.name ?? ''));
+
+  if (!modelNames) return candidates;
+
+  return candidates.filter((place) => {
+    const model = modelAround(models, place);
+
+    return model !== null && !modelNames.includes(model.name);
+  });
 }
 
-function bestPlace(lines: SourceLine[], line: ChangedLine, after: number, candidates: number[], isAdded: boolean, index: SourceIndex): number | null {
+/** Not inside a whole model, unless there is no other place. */
+function firstOutsideModels(places: number[], { models }: SourceIndex): number | undefined {
+  return places.find((place) => !modelAround(models, place)?.isClosed) ?? places[0];
+}
+
+function bestPlace(lines: SourceLine[], line: ChangedLine, after: number, candidates: number[], isAdded: boolean, index: SourceIndex, modelNames?: readonly string[]): number | null {
   const nextFirst = [...candidates.filter((candidate) => candidate > after), ...candidates.filter((candidate) => candidate <= after)];
-  const exactPlace = nextFirst.find((place) => isRightBelowContext(line, lines, place));
+  const mustBeOutsideModels = !isAdded && declaredName(line.text) !== null;
+  // The context of a line with `inModel` is above its model, so it can be the same above another one.
+  const placesToCompare = line.inModel ? placesInOwnModel(line, nextFirst, index, modelNames) : nextFirst;
+  const isExact = (place: number) => isRightBelowContext(line, lines, place);
+  const exactPlace = mustBeOutsideModels ? firstOutsideModels(placesToCompare.filter(isExact), index) : placesToCompare.find(isExact);
 
   if (exactPlace !== undefined) return exactPlace;
-  const mustBeOutsideModels = !isAdded && declaredName(line.text) !== null;
+  const mustBeInModel = !isAdded && !mustBeOutsideModels && !canStandOutsideModels(line.text) && hasOnlyWholeModels(lines.map(({ text }) => text), index.models);
+  const places = placesInOwnModel(line, nextFirst, index, modelNames);
   let best: number | null = null;
   let bestScore = 0;
 
-  for (const place of placesInOwnModel(line, nextFirst, index)) {
+  for (const place of mustBeInModel ? places.filter((candidate) => modelAround(index.models, candidate)) : places) {
     const score = contextResemblanceOf(line, lines, place, isAdded);
 
     if (score === null || score <= bestScore) continue;

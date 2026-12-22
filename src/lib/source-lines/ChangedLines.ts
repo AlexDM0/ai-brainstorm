@@ -2,7 +2,8 @@ import type { ChangedLine, LineChanges, SourceLine } from './@types/SourceLineTy
 import { USUAL_CONTEXT_LINES } from './ContextResemblance.ts';
 import { placeOfAddedLine, placeOfRemovedLine } from './LinePlaces.ts';
 import { unchangedLines } from './UnchangedLines.ts';
-import { modelAround, modelBlocks } from './ModelBlocks.ts';
+import { hasOnlyWholeModels, type LineRange, modelAround, modelBlocks } from './ModelBlocks.ts';
+import { type ModelPair, pairedModels } from './PairedModels.ts';
 import { SourceLineUtil } from './utils/SourceLineUtil.ts';
 
 /** Neighbouring lines that changed together, below the same unchanged line. */
@@ -10,6 +11,10 @@ interface ChangedRun {
   unchangedAbove: number;
   start:          number;
   texts:          string[];
+}
+
+interface ModelWithNewFirstLine extends LineRange {
+  names: string[];
 }
 
 /**
@@ -23,10 +28,12 @@ export function changedLines(before: string, after: string): LineChanges {
   const unchanged = pairs.map(([, afterIndex]) => afterLines[afterIndex] ?? '');
   const linesToMark = SourceLineUtil.toSourceLines(afterLines);
   const linesToFill = SourceLineUtil.toSourceLines(unchanged);
+  const modelsWithNewFirstLine = pairsWithNewFirstLine(beforeLines, afterLines);
 
   return {
     added: describeRuns(
       changedRuns(afterLines, pairs.map(([, afterIndex]) => afterIndex)),
+      modelsWithNewFirstLine.map(([before, after]) => ({ ...after, names: [before.name, after.name] })),
       unchanged,
       linesToMark,
       placeOfAddedLine,
@@ -34,12 +41,22 @@ export function changedLines(before: string, after: string): LineChanges {
     ),
     removed: describeRuns(
       changedRuns(beforeLines, pairs.map(([beforeIndex]) => beforeIndex)),
+      modelsWithNewFirstLine.map(([before, after]) => ({ ...before, names: [before.name, after.name] })),
       unchanged,
       linesToFill,
       placeOfRemovedLine,
       ({ start, texts }) => linesToFill.splice(start, 0, ...markedLines(texts)),
     ),
   };
+}
+
+/** Halfway a typed bracket a line can seem to be in another model, so there none is named. */
+function pairsWithNewFirstLine(before: string[], after: string[]): ModelPair[] {
+  const [beforeModels, afterModels] = [modelBlocks(before), modelBlocks(after)];
+
+  if (!hasOnlyWholeModels(before, beforeModels) || !hasOnlyWholeModels(after, afterModels)) return [];
+
+  return pairedModels(before, after, beforeModels, afterModels).filter(([beforeModel, afterModel]) => before[beforeModel.start] !== after[afterModel.start]);
 }
 
 function changedRuns(lines: string[], unchangedIndexes: number[]): ChangedRun[] {
@@ -60,6 +77,7 @@ function changedRuns(lines: string[], unchangedIndexes: number[]): ChangedRun[] 
  */
 function describeRuns(
   runs: ChangedRun[],
+  modelsWithNewFirstLine: ModelWithNewFirstLine[],
   unchanged: string[],
   lines: SourceLine[],
   placeOf: (lines: SourceLine[], line: ChangedLine, after: number) => number | null,
@@ -69,9 +87,15 @@ function describeRuns(
   const models = modelBlocks(unchanged);
   let endOfPrevious = -1;
 
+  const inModelOf = (index: number): Pick<ChangedLine, 'inModel'> => {
+    const names = modelsWithNewFirstLine.find(({ start, end }) => index >= start && index < end)?.names;
+
+    return names ? { inModel: names } : {};
+  };
+
   for (const run of runs) {
     const [text = ''] = run.texts;
-    const describeWith = (contextLines: number) => ({ text, before: unchanged.slice(Math.max(0, run.unchangedAbove - contextLines), run.unchangedAbove) });
+    const describeWith = (contextLines: number) => ({ text, before: unchanged.slice(Math.max(0, run.unchangedAbove - contextLines), run.unchangedAbove), ...inModelOf(run.start) });
     const ownModel = modelAround(models, run.unchangedAbove);
     const modelAbove = ownModel && models[models.indexOf(ownModel) - 1];
     let contextLines = Math.max(USUAL_CONTEXT_LINES, ownModel ? run.unchangedAbove - ownModel.start : 0);
@@ -89,7 +113,7 @@ function describeRuns(
 
     apply(run);
     endOfPrevious = run.start + run.texts.length - 1;
-    described.push(...run.texts.map((runText) => ({ text: runText, before: [...line.before] })));
+    described.push(...run.texts.map((runText, offset) => ({ text: runText, before: [...line.before], ...inModelOf(run.start + offset) })));
   }
 
   return described;

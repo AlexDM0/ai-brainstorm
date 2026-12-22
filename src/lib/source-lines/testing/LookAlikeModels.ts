@@ -44,6 +44,16 @@ export function editedModels(random: Random, models: Models): Models {
   return new Map(edited.map(({ name, fields }) => [name, fields]));
 }
 
+/** Half of the time one model gets another place. */
+export function reorderedModels(random: Random, models: Models): Models {
+  const reordered = [...models];
+  const moved = random(2) === 0 ? reordered.splice(random(reordered.length), 1) : [];
+
+  reordered.splice(random(reordered.length + 1), 0, ...moved);
+
+  return new Map(reordered);
+}
+
 export function sourceOfModels(models: Models): string {
   return [...models].map(([name, fields]) => [`interface ${name} {`, ...fields, '}'].join('\n')).join('\n\n');
 }
@@ -52,6 +62,14 @@ export function modelsOfSource(source: string): Models {
   const lines = source.split('\n');
 
   return new Map(modelBlocks(lines).map(({ name, start, end }) => [name, lines.slice(start + 1, end - 1)]));
+}
+
+/** What no closed model holds, apart from blank lines. */
+export function linesOutsideModels(source: string): string[] {
+  const lines = source.split('\n');
+  const models = modelBlocks(lines).filter(({ isClosed }) => isClosed);
+
+  return lines.filter((line, index) => line.trim() && models.every(({ start, end }) => index < start || index >= end));
 }
 
 function randomFields(random: Random): string[] {

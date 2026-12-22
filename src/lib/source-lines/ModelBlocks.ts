@@ -1,11 +1,15 @@
 import { declaredName } from './DeclaredName.ts';
 import { NestingUtil } from './utils/NestingUtil.ts';
 
-/** The lines of one model: from its declaration up to `end`, which is the line below its last one. */
-export interface ModelBlock {
+/** `end` is the line below the last one. */
+export interface LineRange {
+  start: number;
+  end:   number;
+}
+
+/** The lines of one model, from its declaration on. */
+export interface ModelBlock extends LineRange {
   name:     string;
-  start:    number;
-  end:      number;
   /** Ends by itself, usually with a bracket, not because the source or the next model cut it off. */
   isClosed: boolean;
 }
@@ -13,6 +17,7 @@ export interface ModelBlock {
 const ENDS_OPEN = /[=|&]\s*$/;
 const CONTINUES = /^\s*[|&]/;
 const OPENS_BLOCK = /^\s*\{/;
+const COMMENT = /^\s*(?:\/\/|\/?\*)/;
 
 /** The models in a source, top to bottom. A declaration always starts a new model, so one without a closing bracket takes no other model along. */
 export function modelBlocks(lines: readonly string[]): ModelBlock[] {
@@ -26,11 +31,43 @@ export function modelBlocks(lines: readonly string[]): ModelBlock[] {
   });
 }
 
+/** The names of the models in these sources, each once. */
+export function modelNamesIn(...sources: string[]): string[] {
+  return [...new Set(sources.flatMap((source) => modelBlocks(source.split('\n')).map(({ name }) => name)))];
+}
+
 /** The model that a line at `place` is in, when the line is put there or stands there; the declaration itself is not in its model. */
 export function modelAround(models: ModelBlock[], place: number): ModelBlock | null {
   const model = models.filter(({ start }) => start < place).at(-1);
 
   return model && (place < model.end || !model.isClosed) ? model : null;
+}
+
+/** Each model closed and there once, with nothing but blank lines and comments between them. */
+export function hasOnlyWholeModels(lines: readonly string[], models: ModelBlock[] = modelBlocks(lines)): boolean {
+  const linesInModels = new Set(models.flatMap(({ start, end }) => Array.from({ length: end - start }, (_, index) => start + index)));
+
+  return models.every(({ isClosed }) => isClosed)
+    && new Set(models.map(({ name }) => name)).size === models.length
+    && lines.every((line, index) => linesInModels.has(index) || canStandOutsideModels(line));
+}
+
+/** Blank lines and comments. */
+export function canStandOutsideModels(line: string): boolean {
+  return !line.trim() || COMMENT.test(line);
+}
+
+/** A model among other lines of `range` that came or went with it: the comment right above it is its own, and so are the blank lines on the side where `range` has them. */
+export function withSurroundings(lines: readonly string[], model: ModelBlock, range: LineRange, models: ModelBlock[]): LineRange {
+  const isBlank = (index: number) => !lines[index]?.trim();
+  let { start, end } = model;
+
+  while (start > range.start && !isBlank(start - 1) && models.every((other) => other.end !== start)) start--;
+
+  if (isBlank(range.start)) while (start > range.start && isBlank(start - 1)) start--;
+  else while (end < range.end && isBlank(end)) end++;
+
+  return { start, end };
 }
 
 function endOfBlock(lines: readonly string[], start: number, limit: number): Pick<ModelBlock, 'end' | 'isClosed'> {

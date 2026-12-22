@@ -61,7 +61,7 @@ export type SketchEvent =
   | { kind: 'changeAsked'; change: string; sketchId: string; name: string; about: string | null; said: string }
   | { kind: 'changeProposed'; change: string; name: string; result: string; isMerged: boolean }
   | { kind: 'changeKept'; change: string; name: string }
-  | { kind: 'changeUndone'; change: string; name: string };
+  | { kind: 'changeUndone'; change: string; name: string; modelsThatStay: string[] };
 
 /** Why a sketch action is refused. */
 export type SketchRefusal =

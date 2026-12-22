@@ -474,6 +474,41 @@ describe('a proposal on a source User has typed in since', () => {
   });
 });
 
+describe('a model that one side deletes and the other side changed', () => {
+  const [lesson = '', goal = ''] = SOURCE.split('\n\n');
+  const changedGoal = goal.replace('  text: string', '  text: string\n  due: Date');
+  const withDue = `${lesson}\n\n${changedGoal}`;
+
+  test.each([['User', lesson, withDue], ['Claude', withDue, lesson]])('stays whole when %s deletes it', (_, typed, proposed) => {
+    const withTopic = (source: string) => source.replace('  title: string', '  title: string\n  topic: string');
+    const basedOn = sketch().revision;
+    type(typed);
+    store.apply([{ type: 'proposeSketchChange', sketch: 'sketch-1', source: withTopic(proposed), basedOn, result: 'Changed it' }], 'claude');
+
+    expect(sketch().source).toBe(withTopic(withDue));
+  });
+
+  test('stays when Claude added it, and the answer to the undo says so', () => {
+    type(lesson);
+    propose(SOURCE);
+    type(withDue);
+
+    expect(store.apply([{ type: 'undoSketchChange', change: 'M1' }], 'owner').summaries).toEqual(['undid M1 in the sketch "Sketch 1"; Goal stays, since it changed after M1']);
+    expect(sketch().source).toBe(withDue);
+  });
+
+  test('gives its field to no model that was there already, also after a restart', () => {
+    const twin = goal.replace('Goal', 'Twin');
+    type(`${changedGoal}\n\n${changedGoal.replace('Goal', 'Twin').replace('Date', 'number')}`);
+    propose(`${goal}\n\n${changedGoal.replace('Goal', 'Twin').replace('Date', 'number')}`);
+    type(twin);
+    store = new BoardStore(boardFile(), 'Example topic');
+    store.apply([{ type: 'undoSketchChange', change: 'M1' }], 'owner');
+
+    expect(sketch().source).toBe(twin);
+  });
+});
+
 test('an undo that takes only part back names the sketch where the rest stayed', () => {
   type(SOURCE.replace('title: string', 'title: number').replace('text: string', 'text: number'));
   propose(sketch().source.replace('title: number', 'title: Title'));

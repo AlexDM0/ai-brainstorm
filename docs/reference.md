@@ -96,13 +96,14 @@ by id or exact name.
 | `editSketch` | `sketch`, `source`, `basedOn`, `editId`, `follows`, `replaces` | Replaces the source; consecutive edits by one side in one sketch are one history entry and one undo step |
 | `sayAboutSketch` | `sketch`, `said`, `about` (the selected model, or `null`) | The owner's words, as a waiting change `M1`, `M2`, … (a request) |
 | `proposeSketchChange` | `sketch`, `source`, `basedOn`, `result`, `change` | Claude's whole new source and one line on what it did; `change` names the waiting change it answers |
-| `keepSketchChange`, `undoSketchChange` | `change` | The owner's verdict on a proposed change; undoing takes out only its own lines |
+| `keepSketchChange`, `undoSketchChange` | `change` | The owner's verdict on a proposed change; undoing takes out only its own lines. A model that the change added and that was edited since stays whole, and the answer names it; a removed field whose model is gone stays out |
 
 `basedOn` is the sketch's `revision` when its source was read. Anything that touches the sketch raises that revision:
 an edit, something said about it, a verdict, an undo, or the rename of a sketch it refers to. A `proposeSketchChange` on
 an older source is merged with what changed since, model by model, and its references follow the sketches renamed since.
 A model is known by its name; one with a new name is the old one only when it kept most of its fields, two at least,
-or when nothing but its name changed. When both sides changed the same lines, when the proposal uses a code name that
+or when nothing but its name changed. A model that one side deleted and the other side changed stays whole, with the change
+in it; one that the other side left as it was is deleted. When both sides changed the same lines, when the proposal uses a code name that
 changed hands since it was read, and for an `editSketch` with an older `basedOn` and no `follows`, the answer is 400 and nothing changes: read the sketch again, put the change on top of the new
 source, and send it with the new revision. `GET /api/changes` and `GET /api/board` both carry the sketches with their
 revision.
@@ -200,7 +201,8 @@ that Claude merged or removed since, or that finds the possibilities row full. A
 Claude used, and an idea or a point that a later point or research names, are not taken off. An order of the possibilities
 goes back whole or not at all. `undone` in the answer is `false` when nothing was taken back because of this; `keptIn`
 names where part of the change stayed, and `summaries` says why. Undoing the rename of a sketch restores only the
-references the rename changed.
+references the rename changed. A model that the change added stays whole when Claude changed it since, and a model that Claude
+deleted since does not come back.
 
 Undoing a change to decisions, or the start of deciding, also puts back the phase, the point in focus and whether deciding
 had started, each only where it still is as that change left it. The start of deciding is not undone once a point was

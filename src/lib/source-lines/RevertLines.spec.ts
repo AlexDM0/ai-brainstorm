@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { changedLines } from './ChangedLines.ts';
-import { locateAddedLines, revertLines } from './RevertLines.ts';
+import { locateAddedLines, revertChange, revertLines } from './RevertLines.ts';
 
 /**
  * Taking a change back after later edits: only the added lines go, a look-alike in another model never does, and a line
@@ -107,9 +107,77 @@ describe('revertLines', () => {
   });
 
   test('takes out an added model among look-alikes', () => {
-    const edited = sourceOf(RUN, LESSON.replace('  text: string', '  text: string\n  source: Run'), STAGE);
+    expect(revertAfterEdit(sourceOf(RUN, STAGE), sourceOf(RUN, LESSON, STAGE), sourceOf(RUN, LESSON, STAGE_WITH_MINUTES))).toBe(sourceOf(RUN, STAGE_WITH_MINUTES));
+  });
 
-    expect(revertAfterEdit(sourceOf(RUN, STAGE), sourceOf(RUN, LESSON, STAGE), edited)).toBe(sourceOf(RUN, `  source: Run\n${STAGE}`));
+  test.each([
+    ['typed in', LESSON.replace('  text: string', '  text: string\n  source: Run')],
+    ['shortened', LESSON.replace('  text: string\n', '')],
+    ['renamed', LESSON.replace('Lesson', 'Course')],
+  ])('leaves an added model whole that was %s since, and names it', (_, lesson) => {
+    const edited = sourceOf(RUN, lesson, STAGE_WITH_MINUTES);
+    const { added, removed } = changedLines(sourceOf(RUN, STAGE), sourceOf(RUN, LESSON, STAGE_WITH_MINUTES));
+
+    expect(revertChange(edited, { added, removed, modelNames: ['Run', 'Lesson', 'Stage'] })).toEqual({ source: sourceOf(RUN, lesson, STAGE), modelsThatStay: [lesson.includes('Course') ? 'Course' : 'Lesson'] });
+  });
+
+  test('takes out the added model that is as it was beside one that stays', () => {
+    const lesson = LESSON.replace('  text: string', '  text: string\n  source: Run');
+
+    expect(revertAfterEdit(RUN, sourceOf(RUN, LESSON, STAGE), sourceOf(RUN, lesson, STAGE))).toBe(sourceOf(RUN, lesson));
+  });
+
+  test('puts no second copy of a moved model back when it was edited at its new place or deleted', () => {
+    const [before, after] = [sourceOf(LESSON, RUN, STAGE), sourceOf(RUN, STAGE, LESSON)];
+    const edited = after.replace('text: string', 'text: string\n  source: Run');
+
+    expect(revertAfterEdit(before, after, edited)).toBe(edited);
+    expect(revertAfterEdit(before, after, sourceOf(RUN, STAGE))).toBe(sourceOf(RUN, STAGE));
+  });
+
+  test('puts a removed model back whole beside a new one with its name', () => {
+    const lesson = 'interface Lesson {\n  author: Person\n}';
+    const reverted = revertAfterEdit(sourceOf(RUN, LESSON), RUN, sourceOf(RUN, lesson));
+
+    expect(reverted).toContain(lesson);
+    expect(reverted).toContain(LESSON);
+  });
+
+  describe('a field whose model is gone', () => {
+    const note = 'interface Note {\n  id: string\n  model: string\n  text: string\n}';
+    const [before, after] = [sourceOf(note, STAGE), sourceOf(note.replace('  text: string\n', ''), STAGE)];
+    const { added, removed } = changedLines(before, after);
+
+    test('goes into no model that was there when the change was made', () => {
+      expect(revertLines(STAGE, added, removed, ['Note', 'Stage'])).toBe(STAGE);
+    });
+
+    test('goes back into its model under a new name', () => {
+      const renamed = (source: string) => source.replace('Note', 'Remark');
+
+      expect(revertLines(renamed(after), added, removed, ['Note', 'Stage'])).toBe(renamed(before));
+    });
+  });
+
+  describe('a change that gave a model a new name', () => {
+    const attempt = RUN_WITHOUT_MINUTES.replace('Run', 'Attempt');
+
+    test('gives the old name and field back below a model that was added on top since', () => {
+      expect(revertAfterEdit(sourceOf(RUN, STAGE), sourceOf(attempt, STAGE), sourceOf(LESSON, attempt, STAGE))).toBe(sourceOf(LESSON, RUN, STAGE));
+    });
+
+    test('leaves the old name and field out when the model was deleted since', () => {
+      const { added, removed } = changedLines(sourceOf(RUN, STAGE), sourceOf(attempt, STAGE));
+
+      expect(revertLines(STAGE, added, removed, ['Run', 'Attempt', 'Stage'])).toBe(STAGE);
+    });
+
+    test('leaves a still newer name', () => {
+      const { added, removed } = changedLines(sourceOf(RUN, STAGE), sourceOf(attempt, STAGE));
+      const newest = (source: string) => source.replace(/Run|Attempt/, 'Try');
+
+      expect(revertLines(newest(sourceOf(attempt, STAGE)), added, removed, ['Run', 'Attempt', 'Stage'])).toBe(newest(sourceOf(RUN, STAGE)));
+    });
   });
 
   test('takes out an added model that was moved to the end', () => {

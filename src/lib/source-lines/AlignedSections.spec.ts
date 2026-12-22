@@ -31,6 +31,12 @@ describe('alignedSections', () => {
     expect(partsOf(before, after)).toEqual([{ before: [], after, isModel: false }, { before, after: [], isModel: false }]);
   });
 
+  test('compares a deleted model with nothing, not with a comment in its place', () => {
+    const before = ['interface A {', '  // gone', '}'];
+
+    expect(partsOf(before, ['  // gone'])).toEqual([{ before: [], after: ['  // gone'], isModel: false }, { before, after: [], isModel: false }]);
+  });
+
   test('covers both sources in order, whatever lines repeat', () => {
     const random = createSeededRandom(20261225);
     const randomLines = () => Array.from({ length: random(16) }, () => LINES[random(LINES.length)] ?? '');
