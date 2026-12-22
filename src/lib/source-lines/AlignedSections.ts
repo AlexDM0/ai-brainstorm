@@ -79,9 +79,9 @@ function sectionsOfUnits(before: Unit[], after: Unit[], range: Omit<AlignedSecti
 
   const addChanged = (beforeEnd: number, afterEnd: number, removed: Unit[], added: Unit[]) => {
     const changed = { beforeStart, beforeEnd, afterStart, afterEnd, isModel: false };
-    const isDeletedModel = added.length > 0 && removed.some(({ isModel }) => isModel);
+    const isModelBesideOtherLines = added.length > 0 && removed.length > 0 && [...removed, ...added].some(({ isModel }) => isModel);
 
-    if (isDeletedModel) sections.push({ ...changed, beforeEnd: beforeStart }, { ...changed, afterStart: afterEnd });
+    if (isModelBesideOtherLines) sections.push({ ...changed, beforeEnd: beforeStart }, { ...changed, afterStart: afterEnd });
     else if (removed.length + added.length > 0) sections.push(changed);
   };
 

@@ -223,6 +223,13 @@ describe('mergeSources', () => {
     });
   });
 
+  test('keeps a model that theirs moved to where mine deleted a blank line', () => {
+    const [run, note, goal] = ['Run', 'Note', 'Goal'].map((name) => `interface ${name} {\n  about${name}: string\n}`);
+    const merged = mergeSources(`${run}\n\n\n\n${note}\n\n${goal}`, `${run}\n\n\n${note}\n\n${goal}`, `${run}\n\n${goal}\n${note}`);
+
+    expect(merged.split('\n').filter((line) => line.trim())).toEqual(`${run}\n${goal}\n${note}`.split('\n'));
+  });
+
   test('puts one blank line between two models that it puts side by side, and keeps those that a side typed', () => {
     const typed = BASE.replace('\n\n', '\n\n\n\n');
 
