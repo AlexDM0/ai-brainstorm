@@ -128,6 +128,7 @@ function addCommenting(body: HTMLElement, context: PhaseContext, focusDraft: (dr
 
     button.addEventListener('click', (event) => {
       event.stopPropagation();
+      body.closest('.plan-layout')?.querySelector('.citation-popover')?.remove();
       const draft = context.commentDrafts.open(index, excerpts[index]!);
       context.rerender();
       focusDraft(draft.key);
