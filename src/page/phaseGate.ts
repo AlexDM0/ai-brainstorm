@@ -116,7 +116,7 @@ export class PhaseGate {
       ? 'No decisions have been made yet.'
       : `${open.length} ${open.length === 1 ? 'decision is' : 'decisions are'} still open.`;
 
-    const linkLabel = !nothingDecided && firstOpen ? `${firstOpen.id} · ${escapeHtml(firstOpen.title)}` : 'Go to Decide';
+    const linkLabel = !nothingDecided && firstOpen ? `${escapeHtml(firstOpen.id)} · ${escapeHtml(firstOpen.title)}` : 'Go to Decide';
 
     const popover = htmlElement(`<div class="popover compact phase-popover" data-phase="plan" role="dialog">
       <h3>Not available yet</h3>

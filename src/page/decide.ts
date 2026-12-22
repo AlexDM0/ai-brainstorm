@@ -7,7 +7,8 @@ import {
   decisionProgress,
 } from '../shared/board.ts';
 import { focusedDecision } from './FocusedDecision.ts';
-import { authorDot, escapeHtml, htmlElement, icon, keyCap } from './markup.ts';
+import { illustrationContent } from './IllustrationContent.ts';
+import { authorDot, escapeHtml, htmlElement, icon, keyCap, partOf } from './markup.ts';
 import type { PhaseContext } from './PhaseContext.ts';
 import { researchCard } from './ResearchCard.ts';
 
@@ -30,7 +31,7 @@ export function renderDecide(container: HTMLElement, context: PhaseContext): voi
   container.replaceChildren(context.board.decisionsStarted ? buildDeciding(context) : buildWaiting(context));
 
   if (focusedDraftKey) {
-    const input = container.querySelector<HTMLInputElement>(`[data-draft-key="${focusedDraftKey}"]`);
+    const input = container.querySelector<HTMLInputElement>(`[data-draft-key="${CSS.escape(focusedDraftKey)}"]`);
     input?.focus();
     input?.setSelectionRange(input.value.length, input.value.length);
   }
@@ -66,13 +67,7 @@ function buildDeciding(context: PhaseContext): HTMLElement {
   const list = layout.querySelector('ul')!;
 
   for (const decision of board.decisions) {
-    const mark = stateMarks[decision.state];
-
-    const row = htmlElement(`<li><button type="button" class="decision-row state-${mark.className}">
-      <span class="decision-number">${decision.id}</span>
-      <span class="decision-row-title">${escapeHtml(decision.title)}</span>
-      <span class="state-mark" title="${pendingNote(decision) || mark.label}">${pendingNote(decision) ? '<span class="spinner small" aria-hidden="true"></span>' : stateIcon(decision.state)}</span>
-    </button></li>`);
+    const row = htmlElement(decisionRowMarkup(decision));
 
     row.firstElementChild!.classList.toggle('focused', decision.id === board.focusDecisionId);
     // The highlight moves at once; the server hears of it after, so a slow or restarting server cannot leave it stuck.
@@ -98,12 +93,22 @@ function buildDeciding(context: PhaseContext): HTMLElement {
   return layout;
 }
 
+export function decisionRowMarkup(decision: Decision): string {
+  const mark = stateMarks[decision.state];
+
+  return `<li><button type="button" class="decision-row state-${mark.className}">
+    <span class="decision-number">${escapeHtml(decision.id)}</span>
+    <span class="decision-row-title">${escapeHtml(decision.title)}</span>
+    <span class="state-mark" title="${escapeHtml(pendingNote(decision) || mark.label)}">${pendingNote(decision) ? '<span class="spinner small" aria-hidden="true"></span>' : stateIcon(decision.state)}</span>
+  </button></li>`;
+}
+
 function buildAllHandled(context: PhaseContext): HTMLElement {
   const parked = context.board.decisions.filter((decision) => decision.state === 'parked');
 
   const banner = htmlElement(`<section class="phase-card all-handled">
     <h2 class="phase-title">Every point handled</h2>
-    ${parked.length ? `<p>Parked, carried into the plan as open points: ${parked.map((decision) => `${decision.id} ${escapeHtml(decision.title)}`).join('; ')}.</p>` : ''}
+    ${parked.length ? `<p>Parked, carried into the plan as open points: ${parked.map((decision) => `${escapeHtml(decision.id)} ${escapeHtml(decision.title)}`).join('; ')}.</p>` : ''}
     <footer class="phase-footer"><button type="button" class="button primary">Go to Plan</button></footer>
   </section>`);
 
@@ -115,8 +120,7 @@ function buildAllHandled(context: PhaseContext): HTMLElement {
   return banner;
 }
 
-function buildDecisionCard(context: PhaseContext, decision: Decision): HTMLElement {
-  const { board } = context;
+export function decisionCardMarkup(board: Board, decision: Decision): string {
   const dependents = board.decisions.filter((candidate) => candidate.dependsOn.includes(decision.id));
   const mark = stateMarks[decision.state];
   const section = (title: string, body: string) => (body ? `<section class="card-section"><h3>${title}</h3>${body}</section>` : '');
@@ -130,18 +134,18 @@ function buildDecisionCard(context: PhaseContext, decision: Decision): HTMLEleme
 
   const builtOn = [decision.buildsOn ? escapeHtml(decision.buildsOn) : '', ...decision.dependsOn.map((identifier) => decisionReference(board, identifier))].filter(Boolean);
 
-  const card = htmlElement(`<article class="phase-card decision-card">
+  return `<article class="phase-card decision-card">
     <header class="decision-header">
-      <span class="decision-number">${decision.id}</span>
+      <span class="decision-number">${escapeHtml(decision.id)}</span>
       <span class="kind-chip">${decisionKindTitles[decision.kind]}</span>
       <span class="state-pill state-${mark.className}">${mark.label}</span>
     </header>
     <h2 class="phase-title">${escapeHtml(decision.title)}</h2>
-    ${pendingNote(decision) ? `<div class="waiting-banner pending" role="status"><span class="spinner small" aria-hidden="true"></span><span>${pendingNote(decision)}</span></div>` : ''}
+    ${pendingNote(decision) ? `<div class="waiting-banner pending" role="status"><span class="spinner small" aria-hidden="true"></span><span>${escapeHtml(pendingNote(decision))}</span></div>` : ''}
     ${decision.waitingOn ? `<div class="waiting-banner">${icon('search', 14)}<span>Checking: ${escapeHtml(decision.waitingOn)}</span></div>` : ''}
     ${decision.state === 'toCheck' ? `<div class="waiting-banner to-check">Something this rested on was reopened; it needs another look.</div>` : ''}
     ${section('Why it matters', paragraph(decision.whyItMatters))}
-    ${decision.illustration ? `<section class="card-section"><h3>What it looks like</h3><div class="illustration">${decision.illustration}</div></section>` : ''}
+    ${decision.illustration ? `<section class="card-section"><h3>What it looks like</h3><div class="illustration"></div></section>` : ''}
     ${section('What it builds on', builtOn.length ? `<p>${builtOn.join(' · ')}</p>` : '')}
     ${section('What depends on it', dependents.length ? `<p>${dependents.map((dependent) => decisionReference(board, dependent.id)).join(' · ')}</p>` : '')}
     ${section('Facts checked', facts)}
@@ -150,7 +154,12 @@ function buildDecisionCard(context: PhaseContext, decision: Decision): HTMLEleme
     ${decision.claudeReply ? `<section class="claude-callout"><div class="claude-heading">${authorDot('claude')}Claude</div><p>${escapeHtml(decision.claudeReply)}</p></section>` : ''}
     <div class="research-slot"></div>
     <div class="answer-slot"></div>
-  </article>`);
+  </article>`;
+}
+
+function buildDecisionCard(context: PhaseContext, decision: Decision): HTMLElement {
+  const { board } = context;
+  const card = htmlElement(decisionCardMarkup(board, decision));
 
   const research = board.research.filter(
     (item) => item.decisionIds.includes(decision.id) || item.ideaIds.some((ideaId) => decision.sourceIdeaIds.includes(ideaId)),
@@ -164,17 +173,20 @@ function buildDecisionCard(context: PhaseContext, decision: Decision): HTMLEleme
 
   card.querySelector('.answer-slot')!.append(buildAnswerArea(context, decision, card));
 
+  // Last, so that a class inside the mock-up cannot pass for a part of the card in the lookups above.
+  if (decision.illustration) partOf(card, '.illustration').append(illustrationContent(decision.illustration));
+
   return card;
 }
 
-function optionCard(decision: Decision, option: DecisionOption): string {
+export function optionCard(decision: Decision, option: DecisionOption): string {
   const chosen = decision.answer?.optionKey === option.key;
 
   const row = (label: string, title: string, text: string) =>
     text.trim() ? `<div class="option-row"><span class="option-row-label" title="${title}">${label}</span><span>${escapeHtml(text)}</span></div>` : '';
 
-  return `<div class="option-card${chosen ? ' chosen' : ''}" data-author="${option.author}" data-choice="${option.key}" role="button" tabindex="0">
-    <h4><span class="option-key">${option.key}</span>${escapeHtml(option.label)}${decision.positionOptionKey === option.key ? `<span class="claude-pick">${authorDot('claude')}Claude</span>` : ''}</h4>
+  return `<div class="option-card${chosen ? ' chosen' : ''}" data-author="${escapeHtml(option.author)}" data-choice="${escapeHtml(option.key)}" role="button" tabindex="0">
+    <h4><span class="option-key">${escapeHtml(option.key)}</span>${escapeHtml(option.label)}${decision.positionOptionKey === option.key ? `<span class="claude-pick">${authorDot('claude')}Claude</span>` : ''}</h4>
     ${row('👍', 'Strongest case for', option.caseFor)}${row('⚔️', 'Hardest case against', option.caseAgainst)}${row('→', 'Leads to', option.leadsTo)}
   </div>`;
 }
@@ -208,8 +220,8 @@ function buildAnswerArea(context: PhaseContext, decision: Decision, card: HTMLEl
   let choice = context.drafts.get(choiceKey) ?? answeredChoice;
 
   const area = htmlElement(`<section class="answer-area" aria-label="Your answer">
-    ${decision.answer ? `<p class="answer-sent">${icon('check', 13, 2.6)}You answered ${decision.answer.optionKey ? `<strong>${decision.answer.optionKey}</strong>` : ''}${decision.answer.text ? ` “${escapeHtml(decision.answer.text)}”` : ''}<span class="muted"> · Claude takes it from here</span></p>` : ''}
-    <form class="other-answer"><label class="answer-field"><textarea rows="2" data-draft-key="${remarkKey}"></textarea>${keyCap('Tab')}</label><button type="submit" class="button primary next-button">Next</button></form>
+    ${decision.answer ? `<p class="answer-sent">${icon('check', 13, 2.6)}You answered ${decision.answer.optionKey ? `<strong>${escapeHtml(decision.answer.optionKey)}</strong>` : ''}${decision.answer.text ? ` “${escapeHtml(decision.answer.text)}”` : ''}<span class="muted"> · Claude takes it from here</span></p>` : ''}
+    <form class="other-answer"><label class="answer-field"><textarea rows="2" data-draft-key="${escapeHtml(remarkKey)}"></textarea>${keyCap('Tab')}</label><button type="submit" class="button primary next-button">Next</button></form>
   </section>`);
 
   const form = area.querySelector('form')!;
@@ -330,7 +342,7 @@ function buildAssumptionsCard(context: PhaseContext, decision: Decision): HTMLEl
 function decisionReference(board: Board, identifier: string): string {
   const decision = board.decisions.find((candidate) => candidate.id === identifier);
 
-  return decision ? `<span class="decision-reference">${decision.id}</span> ${escapeHtml(decision.title)}` : escapeHtml(identifier);
+  return decision ? `<span class="decision-reference">${escapeHtml(decision.id)}</span> ${escapeHtml(decision.title)}` : escapeHtml(identifier);
 }
 
 /** What Claude still has to do on this point: process its answer, or check it against an answer it depends on. */

@@ -1,7 +1,7 @@
-import { marked } from 'marked';
-import type { Decision, Research } from '../shared/board.ts';
+import type { Decision } from '../shared/board.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
 import type { PhaseContext } from './PhaseContext.ts';
+import { citedPlanMarkup } from './PlanCitations.ts';
 import { reviewMark } from './ResearchCard.ts';
 
 const endingChoices = ['Keep it here', 'Move it into a project’s docs', 'Hand it to a build session'];
@@ -19,23 +19,15 @@ export function renderPlan(container: HTMLElement, context: PhaseContext): void 
     return;
   }
 
-  const documentHtml = markCitations(marked.parse(board.plan.markdown, { async: false }), board.decisions, board.research);
-  const cited = board.decisions.filter((decision) => decision.state === 'decided');
-  const notSettled = board.decisions.filter((decision) => decision.state !== 'decided' && decision.state !== 'dropped' && decision.id !== 'A');
-
   const layout = htmlElement(`<div class="plan-layout">
     <article class="phase-card plan-document">
       ${board.plan.updatedNote ? `<p class="plan-updated">Updated · ${escapeHtml(board.plan.updatedNote)}</p>` : ''}
       ${board.planProgress && board.plan.review?.state !== 'running' ? `<p class="drafting plan-progress" role="status"><span class="spinner small" aria-hidden="true"></span><span>${escapeHtml(board.planProgress)}</span></p>` : ''}
       <div class="plan-review">${reviewMark(board.plan.review, 'reviewed')}</div>
-      <div class="plan-body">${documentHtml}</div>
+      <div class="plan-body">${citedPlanMarkup(board.plan.markdown, board.decisions, board.research)}</div>
       <footer class="plan-ending"></footer>
     </article>
-    <aside class="phase-card plan-decisions" aria-label="Decisions">
-      <h2 class="decision-list-title">Decisions</h2>
-      <ol>${cited.map((decision) => `<li><button type="button" class="citation-row" data-decision="${decision.id}"><span class="decision-number">#${decision.id}</span><span>${escapeHtml(decision.title)}</span></button></li>`).join('')}</ol>
-      ${notSettled.length ? `<h3>Not settled</h3><ul>${notSettled.map((decision) => `<li><span class="decision-number">${decision.id}</span> ${escapeHtml(decision.title)} <span class="plan-mark">${decision.state === 'parked' ? 'Parked' : 'Open'}</span></li>`).join('')}</ul>` : ''}
-    </aside>
+    ${planDecisionsMarkup(board.decisions)}
   </div>`);
 
   for (const trigger of layout.querySelectorAll<HTMLElement>('[data-research]')) {
@@ -56,6 +48,17 @@ export function renderPlan(container: HTMLElement, context: PhaseContext): void 
   layout.querySelector('.plan-ending')!.append(buildEnding(context));
   addCommenting(layout.querySelector('.plan-body')!, context);
   container.replaceChildren(layout);
+}
+
+export function planDecisionsMarkup(decisions: Decision[]): string {
+  const cited = decisions.filter((decision) => decision.state === 'decided');
+  const notSettled = decisions.filter((decision) => decision.state !== 'decided' && decision.state !== 'dropped' && decision.id !== 'A');
+
+  return `<aside class="phase-card plan-decisions" aria-label="Decisions">
+    <h2 class="decision-list-title">Decisions</h2>
+    <ol>${cited.map((decision) => `<li><button type="button" class="citation-row" data-decision="${escapeHtml(decision.id)}"><span class="decision-number">#${escapeHtml(decision.id)}</span><span>${escapeHtml(decision.title)}</span></button></li>`).join('')}</ol>
+    ${notSettled.length ? `<h3>Not settled</h3><ul>${notSettled.map((decision) => `<li><span class="decision-number">${escapeHtml(decision.id)}</span> ${escapeHtml(decision.title)} <span class="plan-mark">${decision.state === 'parked' ? 'Parked' : 'Open'}</span></li>`).join('')}</ul>` : ''}
+  </aside>`;
 }
 
 const commentableBlocks = 'h1, h2, h3, p, li, tr';
@@ -111,34 +114,12 @@ function addCommenting(body: HTMLElement, context: PhaseContext): void {
   });
 }
 
-/** Turns `#D3` into a button that opens the decision, and `[Proposed]` / `[Open]` into marks inside the prose. */
-function markCitations(html: string, decisions: Decision[], research: Research[]): string {
-  const known = new Set(decisions.map((decision) => decision.id));
-  const knownResearch = new Set(research.map((item) => item.id));
-
-  return html
-    .replace(/#(R\d+)\b/g, (match, identifier: string) =>
-      knownResearch.has(identifier) ? `<button type="button" class="citation research-citation" data-research="${identifier}">${icon('search', 11)}${identifier}</button>` : match,
-    )
-    .replace(/#(D\d+[a-z]?)\b/g, (match, identifier: string) =>
-      known.has(identifier) ? `<button type="button" class="citation" data-decision="${identifier}">#${identifier}</button>` : match,
-    )
-    .replace(/\[(Proposed|Open)\]/g, (_match, word: string) => `<span class="plan-mark ${word.toLowerCase()}">${word}</span>`);
-}
-
 function openCitation(layout: HTMLElement, trigger: HTMLElement, context: PhaseContext, identifier: string): void {
   layout.querySelector('.citation-popover')?.remove();
   const decision = context.board.decisions.find((candidate) => candidate.id === identifier);
 
   if (!decision) return;
-  const chosen = decision.options.find((option) => option.key === decision.answer?.optionKey);
-
-  const popover = htmlElement(`<div class="popover citation-popover" role="dialog">
-    <h3>#${decision.id} · ${escapeHtml(decision.title)}</h3>
-    ${chosen ? `<p class="body-text"><strong>${chosen.key}</strong> · ${escapeHtml(chosen.label)}</p>` : ''}
-    ${decision.outcome ? `<p>${escapeHtml(decision.outcome)}</p>` : ''}
-    <div class="actions"><button type="button" class="button">${icon('undo', 13)}Reopen in Decide</button></div>
-  </div>`);
+  const popover = htmlElement(citationPopoverMarkup(decision));
 
   popover.addEventListener('click', (event) => event.stopPropagation());
   popover.querySelector('button')!.addEventListener('click', () =>
@@ -149,6 +130,17 @@ function openCitation(layout: HTMLElement, trigger: HTMLElement, context: PhaseC
   popover.style.left = `${Math.min(triggerBounds.left - layoutBounds.left, layoutBounds.width - 380)}px`;
   popover.style.top = `${triggerBounds.bottom - layoutBounds.top + 8}px`;
   layout.append(popover);
+}
+
+export function citationPopoverMarkup(decision: Decision): string {
+  const chosen = decision.options.find((option) => option.key === decision.answer?.optionKey);
+
+  return `<div class="popover citation-popover" role="dialog">
+    <h3>#${escapeHtml(decision.id)} · ${escapeHtml(decision.title)}</h3>
+    ${chosen ? `<p class="body-text"><strong>${escapeHtml(chosen.key)}</strong> · ${escapeHtml(chosen.label)}</p>` : ''}
+    ${decision.outcome ? `<p>${escapeHtml(decision.outcome)}</p>` : ''}
+    <div class="actions"><button type="button" class="button">${icon('undo', 13)}Reopen in Decide</button></div>
+  </div>`;
 }
 
 function buildEnding(context: PhaseContext): HTMLElement {

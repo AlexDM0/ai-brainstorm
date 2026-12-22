@@ -455,8 +455,8 @@ body[data-phase="decide"] .legend { display: none; }
 .phase-popover { position: fixed; z-index: 40; }
 .phase-popover h3 { display: flex; align-items: center; gap: 8px; }
 
-/* A decision's mock-up: Claude's markup, shown at the card's width. */
-.illustration { border: 1px solid var(--line); border-radius: var(--r-3); background: var(--bg); padding: 12px; overflow-x: auto; }
+/* A decision's mock-up: Claude's markup, shown at the card's width. The containment keeps what it positions inside the frame. */
+.illustration { contain: content; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--bg); padding: 12px; overflow-x: auto; }
 .illustration svg { display: block; width: 100%; height: auto; max-height: 340px; }
 
 /* Research */

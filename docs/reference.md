@@ -139,6 +139,12 @@ Decision content: `title`, `kind` (`redLine`, `contested`, `assumptions`, `raise
 `claudeReply` (the answer to what the owner typed in Other), `illustration` (optional markup, usually an SVG mock-up), and
 for the group `A`, `assumptions` (`text`, `reason`).
 
+What the page shows of outside text: raw HTML in markdown (`setPlan`, `completeResearch`) shows as text, `#D3` and `#R1`
+cite in running text but not in code or links, and a link or source opens only for `http`, `https`, `mailto` or a relative
+address. An `illustration` keeps shapes, text, gradients, filters, classes, inline styles, a `<style>` with ordinary and
+`@media` rules (it applies to the illustration only) and simple HTML. Everything else is left out, such as scripts, event
+attributes, `data-` attributes, frames, `<img>` and animation.
+
 ### Research and reviews
 
 | Action | Fields | Effect |

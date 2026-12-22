@@ -48,7 +48,7 @@ export class ResearchPanel {
     const list = section.querySelector('ul')!;
 
     for (const item of [...board.research].reverse()) {
-      const row = htmlElement(`<li><button type="button" class="research-row row-grid">${item.state === 'running' ? '<span class="spinner small" aria-hidden="true"></span>' : `<span class="decision-number">${item.id}</span>`}<span class="row-label">${escapeHtml(item.question)}</span><span></span></button></li>`);
+      const row = htmlElement(`<li><button type="button" class="research-row row-grid">${item.state === 'running' ? '<span class="spinner small" aria-hidden="true"></span>' : `<span class="decision-number">${escapeHtml(item.id)}</span>`}<span class="row-label">${escapeHtml(item.question)}</span><span></span></button></li>`);
 
       row.querySelector('button')!.addEventListener('click', () => this.show([item.id], board));
       list.append(row);

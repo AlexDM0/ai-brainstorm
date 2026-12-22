@@ -141,6 +141,8 @@ Once the plan is written, have a separate subagent review it the same way (`star
 target `plan`), and then rewrite the plan in place with what it finds, in one `setPlan` after `completeReview`: that
 rewrite keeps the review mark, a later one clears it.
 
+Write the plan and the research body in plain markdown: the page shows raw HTML as text, `<br>` and comments included.
+
 ## Modelling the data on the board
 
 Optional, and only when User asks for it, on the page or in the chat; Claude may mention once that it exists when the
@@ -225,6 +227,7 @@ phase, by tab or in words; when User says to start deciding and the board is not
   `options` with `caseFor` (👍), `caseAgainst` (⚔️) and `leadsTo`, `position` (🎯) with `positionOption`, and `flip`
   (🔄). The chat turn keeps brainstorm's full shape; the card holds the same content. A point that a picture explains
   better (a layout, a screen) may carry an `illustration`: an inline SVG mock-up. It is optional.
+  The page removes scripts, event attributes, frames and animation from it.
 - **User's answer** arrives as a watcher line when User presses Next (`answered D2: option B, "…"`), or in the chat.
   The page has already moved User on to the next point. Do not repeat the answer back in the chat: record it with
   `decide`, then check every point it may affect (the watcher line names them: `may affect D2, D9`) and either update

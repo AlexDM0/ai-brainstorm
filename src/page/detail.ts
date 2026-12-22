@@ -63,7 +63,7 @@ export class DetailPanel {
     this.element.hidden = false;
     this.element.replaceChildren(
       htmlElement(`<header class="research-panel-header"><h2>${escapeHtml(idea.label)}</h2><button type="button" class="close-button" aria-label="Close">${icon('close', 16)}</button></header>`),
-      htmlElement(`<p class="detail-meta"><span class="idea-chip" data-author="${idea.author}">${idea.author === 'owner' ? 'Your idea' : 'Claude’s idea'}</span>${cluster ? `<span class="kind-chip">${escapeHtml(cluster.label)}</span>` : ''}${idea.previousLabel ? `<span class="muted">was “${escapeHtml(idea.previousLabel)}”</span>` : ''}</p>`),
+      htmlElement(`<p class="detail-meta"><span class="idea-chip" data-author="${escapeHtml(idea.author)}">${idea.author === 'owner' ? 'Your idea' : 'Claude’s idea'}</span>${cluster ? `<span class="kind-chip">${escapeHtml(cluster.label)}</span>` : ''}${idea.previousLabel ? `<span class="muted">was “${escapeHtml(idea.previousLabel)}”</span>` : ''}</p>`),
     );
 
     if (idea.source) this.element.append(htmlElement(`<blockquote class="detail-source">${escapeHtml(idea.source)}</blockquote>`));

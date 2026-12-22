@@ -21,12 +21,13 @@ export function icon(name: IconName, size = 16, strokeWidth = 2): string {
   return `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${iconPaths[name]}</svg>`;
 }
 
+/** A board file from before the checks can hold a number or nothing where the types say text; that is written as text. */
 export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+  return String(text).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 }
 
 export function authorDot(author: string): string {
-  return `<span class="author-dot" data-author="${author}" aria-hidden="true"></span>`;
+  return `<span class="author-dot" data-author="${escapeHtml(author)}" aria-hidden="true"></span>`;
 }
 
 export function authorDots(authors: string[]): string {
