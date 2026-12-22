@@ -9,3 +9,5 @@ export { declaredName } from './DeclaredName.ts';
 export { locateAddedLines, revertLines } from './RevertLines.ts';
 
 export { mergeSources } from './MergeSources.ts';
+
+export { withLineFeeds } from './WithLineFeeds.ts';

@@ -46,3 +46,23 @@ test('a name is shared only when it changed hands while the sketch stayed as it 
   expect([...history.sharedCodeNamesAt('planning', 4)]).toEqual([]);
   expect([...history.sharedCodeNamesAt('planning', 6)]).toEqual([]);
 });
+
+test('an edit is remembered as it was sent, with the revision in which its sketch took it in', () => {
+  const history = new SketchSourceHistory();
+  history.rememberEdit('first', 'sent');
+  history.remember([{ ...sketchAt(4, 'changed in the same request'), acceptedEditIds: ['first'] }], 4);
+  history.remember([{ ...sketchAt(6, 'later'), acceptedEditIds: ['first'] }], 6);
+
+  expect(history.acceptedEdit('first')).toEqual({ source: 'sent', revision: 4 });
+});
+
+test('an edit that was refused, or that its sketch lists no longer, is forgotten', () => {
+  const history = new SketchSourceHistory();
+  history.rememberEdit('refused', 'sent');
+  expect(history.acceptedEdit('refused')).toBeNull();
+  history.rememberEdit('first', 'sent');
+  history.remember([{ ...sketchAt(4, 'sent'), acceptedEditIds: ['first'] }], 4);
+  history.remember([{ ...sketchAt(5, 'sent'), acceptedEditIds: ['next'] }], 5);
+
+  expect([history.acceptedEdit('refused'), history.acceptedEdit('first')]).toEqual([null, null]);
+});

@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'bun:test';
-import { type Sketch, normalizeBoard } from '../../shared/board.ts';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { type Action, type Sketch, normalizeBoard } from '../../shared/board.ts';
+import { ScratchBoard } from '../testing/ScratchBoard.ts';
 import { sketchUndoStepFor, undoSketchStep } from './SketchUndo.ts';
 
 /**
@@ -93,5 +94,58 @@ describe('undoSketchStep', () => {
     undoSketchStep(transaction, step);
 
     expect(transaction.board.sketches[1]?.source).toBe('type A = Study.Lesson');
+  });
+});
+
+describe('undoing a request in which a name changed hands', () => {
+  let scratch: ScratchBoard;
+
+  beforeEach(() => {
+    scratch = new ScratchBoard();
+    scratch.claude({ type: 'startModelling' }, { type: 'addSketch', name: 'Lesson', source: 'interface Page {\n  text: string\n}' });
+    scratch.claude({ type: 'addSketch', name: 'Goal' }, { type: 'addSketch', name: 'Planning', source: 'type A = Lesson.Page\ntype B = Goal.Aim' });
+  });
+
+  afterEach(() => scratch.remove());
+
+  const contents = () => scratch.board.sketches.map(({ id, name, codeName, source }) => ({ id, name, codeName, source }));
+
+  function expectUndoOf(...actions: Action[]): void {
+    const before = contents();
+    scratch.owner(...actions);
+    expect(contents()).not.toEqual(before);
+
+    expect(scratch.store.undo()).toMatchObject({ undone: true, keptIn: [] });
+    expect(contents()).toEqual(before);
+  }
+
+  test('gives a renamed sketch its code name back from the sketch that was added with it', () => {
+    expectUndoOf({ type: 'renameSketch', sketch: 'lesson', name: 'Course' }, { type: 'addSketch', name: 'Lesson' });
+  });
+
+  test('gives each sketch its code name back when one took over that of the other', () => {
+    expectUndoOf({ type: 'renameSketch', sketch: 'lesson', name: 'Course' }, { type: 'renameSketch', sketch: 'goal', name: 'Lesson' });
+  });
+
+  test('gives a removed sketch its code name back from the sketch that took it over', () => {
+    expectUndoOf({ type: 'removeSketch', sketch: 'goal' }, { type: 'renameSketch', sketch: 'lesson', name: 'Goal' });
+  });
+
+  test('gives a model its name back when a new one with that name was added', () => {
+    const basedOn = scratch.board.sketches.find(({ id }) => id === 'lesson')?.revision ?? 0;
+
+    expectUndoOf({ type: 'editSketch', sketch: 'lesson', source: 'interface Leaf {\n  text: string\n}\n\ninterface Page {\n  number: number\n}', basedOn });
+  });
+
+  test('leaves the new code name when Claude has worked in the sketch that took the old one', () => {
+    scratch.owner({ type: 'renameSketch', sketch: 'lesson', name: 'Course' }, { type: 'addSketch', name: 'Lesson' });
+    const added = scratch.board.sketches.at(-1);
+    scratch.claude({ type: 'proposeSketchChange', sketch: added?.id ?? '', source: 'type C = 1', basedOn: added?.revision ?? 0, result: 'Added C' });
+
+    expect(scratch.store.undo().keptIn).toEqual(['Lesson']);
+    expect(contents().map(({ id, codeName }) => [id, codeName])).toEqual([
+      ['sketch-1', 'Sketch1'], ['lesson', 'Course'], ['goal', 'Goal'], ['planning', 'Planning'], ['lesson-2', 'Lesson'],
+    ]);
+    expect(contents()[3]?.source).toBe('type A = Course.Page\ntype B = Goal.Aim');
   });
 });

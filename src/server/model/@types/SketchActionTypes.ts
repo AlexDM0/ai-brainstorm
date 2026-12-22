@@ -9,6 +9,12 @@ export type SketchAction = Extract<Action, { type: SketchActionType }>;
 /** The code name of each sketch, by sketch id. */
 export type CodeNames = ReadonlyMap<string, string>;
 
+/** A source as a sender knew it, and the revision from which others may have changed the sketch. */
+export interface KnownSource {
+  source:   string;
+  revision: number;
+}
+
 /** The part of the store's transaction that sketch actions need. */
 export interface SketchTransaction {
   readonly board: Board;
@@ -20,6 +26,9 @@ export interface SketchTransaction {
   codeNamesAt(revision: number): CodeNames;
   /** The code names of which it is unknown what sketch they meant to a reader of this sketch at that revision. */
   sharedCodeNamesAt(sketchId: string, revision: number): ReadonlySet<string>;
+  rememberEdit(editId: string, source: string): void;
+  /** What an accepted edit held, without what other actions of its request made of it; null when it is no longer remembered. */
+  acceptedEdit(editId: string): KnownSource | null;
 }
 
 /** The part that an undo needs: it takes out what is on the board now. */

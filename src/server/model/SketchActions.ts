@@ -1,7 +1,7 @@
 import { sketchCodeName } from '../../lib/model-language/ModelLanguageInterface.ts';
-import { changedLines, mergeSources, revertLines } from '../../lib/source-lines/SourceLinesInterface.ts';
+import { changedLines, mergeSources, revertLines, withLineFeeds } from '../../lib/source-lines/SourceLinesInterface.ts';
 import type { Action, Board, Sketch, SketchChange } from '../../shared/board.ts';
-import type { SketchAction, SketchActionType, SketchEvent, SketchTransaction } from './@types/SketchActionTypes.ts';
+import type { KnownSource, SketchAction, SketchActionType, SketchEvent, SketchTransaction } from './@types/SketchActionTypes.ts';
 import { changeCodeName } from './ChangeCodeName.ts';
 import { SketchRefusedError } from './SketchRefusedError.ts';
 import { SketchContentUtil } from './utils/SketchContentUtil.ts';
@@ -58,7 +58,7 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
 
     case 'addSketch': {
       const name = action.name === undefined ? SketchNameUtil.defaultName(board.sketches) : filledText(action.name, 'name');
-      const sketch = addSketch(transaction, name, action.source === undefined ? '' : anyText(action.source, 'source'));
+      const sketch = addSketch(transaction, name, action.source === undefined ? '' : sourceText(action.source));
 
       return { kind: 'sketchAdded', name, id: sketch.id };
     }
@@ -96,10 +96,16 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
 
     case 'editSketch': {
       const sketch = sketchFor(transaction, action.sketch);
-      const source = anyText(action.source, 'source');
-      requireCurrentRevision(transaction, sketch, action.basedOn);
+      const givenSource = sourceText(action.source);
+      requireKnownRevision(transaction, action.basedOn);
+      // A sketch keeps its revision until the request commits, so one request can change it twice from the same revision.
+      const source = action.basedOn >=sketch.revision ? givenSource : mergedEdit(transaction, sketch, givenSource, action.basedOn, action.follows);
 
-      if (action.editId !== undefined) sketch.acceptedEditIds = withAcceptedEditId(sketch.acceptedEditIds, filledText(action.editId, 'editId'));
+      if (action.editId !== undefined) {
+        const editId = filledText(action.editId, 'editId');
+        sketch.acceptedEditIds = withAcceptedEditId(sketch.acceptedEditIds, editId);
+        transaction.rememberEdit(editId, givenSource);
+      }
 
       if (source === sketch.source) return null;
       transaction.touch('sketch', sketch.id);
@@ -121,7 +127,7 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
 
     case 'proposeSketchChange': {
       const sketch = sketchFor(transaction, action.sketch);
-      const givenSource = anyText(action.source, 'source');
+      const givenSource = sourceText(action.source);
       const result = filledText(action.result, 'result');
       requireKnownRevision(transaction, action.basedOn);
       const isMerged = action.basedOn < sketch.revision;
@@ -239,13 +245,6 @@ function proposedChange(transaction: SketchTransaction, id: string) {
   return found;
 }
 
-/** A sketch keeps its revision until the request commits, so one request can change it twice from the same revision. */
-function requireCurrentRevision(transaction: SketchTransaction, sketch: Sketch, basedOn: number): void {
-  requireKnownRevision(transaction, basedOn);
-
-  if (basedOn < sketch.revision) throw staleRevision(sketch, basedOn);
-}
-
 function requireKnownRevision(transaction: SketchTransaction, basedOn: number): void {
   const boardRevision = transaction.board.revision;
 
@@ -260,25 +259,52 @@ function staleRevision(sketch: Sketch, basedOn: number): SketchRefusedError {
 
 /** User may type without a pause, so a proposal on an older source is merged unless both sides changed the same lines. */
 function mergedProposal(transaction: SketchTransaction, sketch: Sketch, givenSource: string, basedOn: number): string {
-  const givenBase = transaction.sourceAt(sketch.id, basedOn);
+  const merged = mergedSource(transaction, sketch, givenSource, sourceReadAt(transaction, sketch, basedOn));
 
-  if (givenBase === null) throw staleRevision(sketch, basedOn);
+  if (merged === null) throw staleRevision(sketch, basedOn);
 
-  for (const codeName of transaction.sharedCodeNamesAt(sketch.id, basedOn)) {
-    if (SketchContentUtil.refersTo(givenSource, codeName)) throw staleRevision(sketch, basedOn);
+  return merged;
+}
+
+/**
+ * A closing page cannot tell which of its earlier edits landed, nor merge what it did not hear of. From one `basedOn` only
+ * one edit changes the sketch, so the last accepted one is the source that this edit grew from.
+ */
+function mergedEdit(transaction: SketchTransaction, sketch: Sketch, givenSource: string, basedOn: number, follows: string[] | undefined): string {
+  if (!follows) throw staleRevision(sketch, basedOn);
+  const landedEditId = sketch.acceptedEditIds.filter((editId) => follows.includes(editId)).at(-1);
+  const known = landedEditId === undefined ? sourceReadAt(transaction, sketch, basedOn) : transaction.acceptedEdit(landedEditId);
+  const nothingCameBetween = known !== null && known.revision >= sketch.revision && known.source === sketch.source;
+  const merged = nothingCameBetween ? givenSource : mergedSource(transaction, sketch, givenSource, known);
+
+  if (merged === null) throw staleRevision(sketch, basedOn);
+
+  return merged;
+}
+
+function sourceReadAt(transaction: SketchTransaction, sketch: Sketch, revision: number): KnownSource | null {
+  const source = transaction.sourceAt(sketch.id, revision);
+
+  return source === null ? null : { source, revision };
+}
+
+/** The sketch with what changed from `known` to the given source; null when that cannot be told without losing either side. */
+function mergedSource(transaction: SketchTransaction, sketch: Sketch, givenSource: string, known: KnownSource | null): string | null {
+  if (known === null) return null;
+
+  for (const codeName of transaction.sharedCodeNamesAt(sketch.id, known.revision)) {
+    if (SketchContentUtil.refersTo(givenSource, codeName)) return null;
   }
 
-  const codeNamesThen = transaction.codeNamesAt(basedOn);
+  const codeNamesThen = transaction.codeNamesAt(known.revision);
   const codeNamesNow = SketchContentUtil.codeNamesOf(transaction.board.sketches);
 
   const followed = (source: string) => SketchContentUtil.sourceWithCodeNames(source, sketch.id, codeNamesThen, codeNamesNow);
-  const base = followed(givenBase);
-  const proposed = followed(givenSource);
-  const merged = mergeSources(base, sketch.source, proposed);
+  const base = followed(known.source);
+  const given = followed(givenSource);
+  const merged = mergeSources(base, sketch.source, given);
 
-  if (!holdsTheSameLines(merged, mergeSources(base, proposed, sketch.source))) throw staleRevision(sketch, basedOn);
-
-  return merged;
+  return holdsTheSameLines(merged, mergeSources(base, given, sketch.source)) ? merged : null;
 }
 
 /**
@@ -303,6 +329,10 @@ function anyText(value: string, field: string): string {
   if (String(value) !== value) throw new SketchRefusedError({ reason: 'textMissing', field });
 
   return value;
+}
+
+function sourceText(value: string): string {
+  return withLineFeeds(anyText(value, 'source'));
 }
 
 function filledText(value: string, field: string): string {

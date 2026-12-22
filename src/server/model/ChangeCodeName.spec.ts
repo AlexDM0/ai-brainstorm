@@ -20,7 +20,7 @@ test('a new code name is carried into sources and recorded changes', () => {
   const board = normalizeBoard({ revision: 1, topic: 'Example topic', sketches: structuredClone([loop, plan]) });
   const [renamed] = board.sketches;
 
-  if (renamed) changeCodeName({ board, actor: 'claude', touch: () => {}, sourceAt: () => null, codeNamesAt: () => new Map(), sharedCodeNamesAt: () => new Set<string>() }, renamed, 'Study');
+  if (renamed) changeCodeName({ board, actor: 'claude', touch: () => {}, sourceAt: () => null, codeNamesAt: () => new Map(), sharedCodeNamesAt: () => new Set<string>(), rememberEdit: () => {}, acceptedEdit: () => null }, renamed, 'Study');
 
   expect(board.sketches[0]?.codeName).toBe('Study');
   expect(board.sketches[1]).toMatchObject({

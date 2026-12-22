@@ -1,3 +1,4 @@
+import { type ChangedLine, withLineFeeds } from '../../../../lib/source-lines/SourceLinesInterface.ts';
 import { type Board, type Decision, type Idea, type Plan, type Research, type Review, type Sketch, normalizeBoard } from '../../../../shared/board.ts';
 import type { JsonValue } from '../../@types/FieldCheckTypes.ts';
 import type { StoredBoard, StoredDecision, StoredIdea, StoredPlan, StoredResearch, StoredReview, StoredSketch } from '../@types/BoardFileTypes.ts';
@@ -65,16 +66,24 @@ function currentDecision(stored: StoredDecision): Decision {
   };
 }
 
+/** Earlier versions cut a source with Windows line ends at the line feed, which left the rest of the line end on each line. */
+function currentChangedLine(stored: ChangedLine): ChangedLine {
+  const withoutLineEnd = (line: string) => line.replace(/\r$/, '');
+
+  return { ...stored, text: withoutLineEnd(stored.text), before: stored.before.map(withoutLineEnd) };
+}
+
 function currentSketch(stored: StoredSketch): Sketch {
   return {
     ...stored,
+    source:  withLineFeeds(stored.source),
     changes: (stored.changes ?? []).map((change) => ({
       ...change,
       said:    change.said ?? null,
       about:   change.about ?? null,
       result:  change.result ?? null,
-      added:   change.added ?? [],
-      removed: change.removed ?? [],
+      added:   (change.added ?? []).map(currentChangedLine),
+      removed: (change.removed ?? []).map(currentChangedLine),
     })),
     revision:        stored.revision ?? 0,
     acceptedEditIds: stored.acceptedEditIds ?? [],

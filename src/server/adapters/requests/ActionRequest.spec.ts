@@ -76,7 +76,7 @@ function everyAction(): RequestBody[] {
     { type: 'renameSketch', sketch: 'Sketch 1', name: 'Goals' },
     { type: 'duplicateSketch', sketch: 'Sketch 1' },
     { type: 'removeSketch', sketch: 'Sketch 1' },
-    { type: 'editSketch', ...sketch, source: 'type A = 2', editId: 'edit-1' },
+    { type: 'editSketch', ...sketch, source: 'type A = 2', editId: 'edit-1', follows: ['edit-0'] },
     { type: 'sayAboutSketch', sketch: 'Sketch 1', said: 'Add B', about: 'A' },
     { type: 'proposeSketchChange', ...sketch, source: 'type A = 3', result: 'Changed A' },
     { type: 'keepSketchChange', change: 'M1' },

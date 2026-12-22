@@ -45,7 +45,7 @@ export function extendUndoStep(step: SketchUndoStep, sketch: Sketch): void {
 export function undoSketchStep(transaction: SketchUndoTransaction, step: SketchUndoStep): string[] {
   const namesWithLaterChanges: string[] = [];
   const codeNamesNow = SketchContentUtil.codeNamesOf(transaction.board.sketches);
-  const codeNamesRestored = restoredCodeNames(step, codeNamesNow);
+  const codeNamesRestored = restoredCodeNames(step, transaction.board.sketches, codeNamesNow);
 
   for (const [id, images] of step.images) {
     const sketches = transaction.board.sketches;
@@ -81,17 +81,42 @@ export function undoSketchStep(transaction: SketchUndoTransaction, step: SketchU
   return namesWithLaterChanges;
 }
 
-/** The code names after the undo: a renamed sketch gets its old one back, unless it was renamed again or the old one is taken. */
-function restoredCodeNames(step: SketchUndoStep, codeNamesNow: CodeNames): CodeNames {
-  const restored = new Map(codeNamesNow);
+/** The code names after the undo: a renamed sketch gets its old one back, unless it was renamed again or the old one stays taken. */
+function restoredCodeNames(step: SketchUndoStep, sketches: Sketch[], codeNamesNow: CodeNames): CodeNames {
+  const remaining = sketches.filter((sketch) => !isTakenOut(step, sketch, codeNamesNow));
+  const restored = SketchContentUtil.codeNamesOf(remaining);
 
   for (const [id, { before, after }] of step.images) {
-    if (!before || !after || restored.get(id) !== after.codeName) continue;
+    if (before && after && restored.get(id) === after.codeName) restored.set(id, before.codeName);
+  }
 
-    if (![...restored.values()].includes(before.codeName)) restored.set(id, before.codeName);
+  // A sketch that keeps its name of now can hold the old name of a next one, so this goes on until no name is there twice.
+  for (let keepsNameOfNow = sketchWithTakenName(restored, codeNamesNow); keepsNameOfNow; keepsNameOfNow = sketchWithTakenName(restored, codeNamesNow)) {
+    restored.set(keepsNameOfNow.id, keepsNameOfNow.codeName);
   }
 
   return restored;
+}
+
+/** The undo removes a sketch that the action added, as long as nothing in it has changed since. */
+function isTakenOut(step: SketchUndoStep, sketch: Sketch, codeNamesNow: CodeNames): boolean {
+  const images = step.images.get(sketch.id);
+
+  return images?.before === null && images.after !== null
+    && SketchContentUtil.isSameContent(sketch, SketchContentUtil.withCodeNames(images.after, step.codeNamesAfter, codeNamesNow));
+}
+
+/** A sketch whose restored code name another one has too, with the code name it has now. */
+function sketchWithTakenName(restored: CodeNames, codeNamesNow: CodeNames): { id: string; codeName: string } | null {
+  for (const [id, codeName] of codeNamesNow) {
+    const restoredName = restored.get(id);
+
+    if (restoredName === undefined || restoredName === codeName) continue;
+
+    if ([...restored].some(([otherId, otherName]) => otherId !== id && otherName === restoredName)) return { id, codeName };
+  }
+
+  return null;
 }
 
 function restoreSketch(transaction: SketchUndoTransaction, step: SketchUndoStep, removed: Sketch, codeNames: CodeNames): void {

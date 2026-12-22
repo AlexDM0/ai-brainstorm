@@ -24,7 +24,7 @@ function boardWithSketch(): Board {
 function transactionOn(board: Board, actor: Author = 'claude') {
   const touched: string[] = [];
 
-  return { board, actor, touched, touch: (_kind: 'sketch', id: string) => void touched.push(id), sourceAt: () => null, codeNamesAt: () => new Map<string, string>(), sharedCodeNamesAt: () => new Set<string>() };
+  return { board, actor, touched, touch: (_kind: 'sketch', id: string) => void touched.push(id), sourceAt: () => null, codeNamesAt: () => new Map<string, string>(), sharedCodeNamesAt: () => new Set<string>(), rememberEdit: () => {}, acceptedEdit: () => null };
 }
 
 interface RequestBody {

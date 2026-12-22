@@ -38,3 +38,18 @@ test('fields that it does not know stay', () => {
   expect(BoardMigrationUtil.currentBoard(JSON.parse('{"revision":3,"topic":"Example topic","mood":"calm","links":[{"id":"l","kind":"buildsOn","from":"a","to":"b","note":"x"}]}')))
     .toMatchObject(JSON.parse('{"mood":"calm","links":[{"note":"x","revision":0}]}'));
 });
+
+test('a sketch stored with Windows line ends has line feeds, in its source and in the lines of its changes', () => {
+  const stored = {
+    id:       'goals',
+    name:     'Goals',
+    codeName: 'Goals',
+    source:   'interface Goal {\r\n  text: Text\r\n}',
+    changes:  [{ id: 'M1', state: 'proposed' as const, added: [{ text: '  text: Text\r', before: ['interface Goal {\r'] }], removed: [{ text: '  text: string\r', before: ['interface Goal {\r'] }] }],
+  };
+
+  expect(migrated({ sketches: [stored] }).sketches).toMatchObject([{
+    source:  'interface Goal {\n  text: Text\n}',
+    changes: [{ added: [{ text: '  text: Text', before: ['interface Goal {'] }], removed: [{ text: '  text: string', before: ['interface Goal {'] }] }],
+  }]);
+});

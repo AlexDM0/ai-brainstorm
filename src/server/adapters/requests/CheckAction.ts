@@ -65,7 +65,7 @@ const FIELD_CHECKS: Record<Action['type'], Record<string, FieldCheck>> = {
   renameSketch:        {},
   duplicateSketch:     {},
   removeSketch:        {},
-  editSketch:          {},
+  editSketch:          { follows: absentOr(listOf(text)) },
   sayAboutSketch:      {},
   proposeSketchChange: {},
   keepSketchChange:    {},
