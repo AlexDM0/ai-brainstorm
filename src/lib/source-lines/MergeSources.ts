@@ -12,7 +12,7 @@ interface LineEdit {
 
 type LineReplacement = Omit<LineEdit, 'isWithinModel'>;
 
-const FIELD =/^\s*(?:readonly\s+)?(?<name>[^\s:?]+)\??\s*:/;
+const FIELD = /^\s*(?:readonly\s+)?(?<name>[^\s:?]+)\??\s*:/;
 
 /** Three-way by line: both sets of edits to `base`, and `mine` where both changed the same line. Theirs is applied edit by whole edit or not at all. */
 export function mergeSources(base: string, mine: string, theirs: string): string {
