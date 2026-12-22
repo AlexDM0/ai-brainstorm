@@ -19,6 +19,7 @@ const RULES: Rule[] = [
   partsOfAnIdeaThatStaysAway,
   linksOfAnIdeaThatStays,
   partsOfAnAnswerThatStays,
+  ranksOfARowThatIsRankedSince,
   linksWithoutAnIdea,
   linksOfAPairThatIsLinked,
   ideasThatAreLinkedSince,
@@ -68,6 +69,13 @@ function partsOfAnAnswerThatStays({ open, staying }: Attempt): StayingPart[] {
 
     return fields.includes('state') && after.state === 'toCheck' && stayingIds.some((stayingId) => after.dependsOn.includes(stayingId));
   }), null);
+}
+
+/** An order is one fact about the whole row: a part of the earlier one would mix two orders. */
+function ranksOfARowThatIsRankedSince({ board, open, staying }: Attempt): StayingPart[] {
+  const isRankedSince = staying.some(({ part }) => part.kind === 'idea' && part.fields.includes('rank') && board.ideas.some((idea) => idea.id === part.id));
+
+  return isRankedSince ? blocked(open.filter(({ fields }) => fields.includes('rank')), null) : [];
 }
 
 function linksWithoutAnIdea({ board, open }: Attempt): StayingPart[] {
