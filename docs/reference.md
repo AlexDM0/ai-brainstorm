@@ -243,7 +243,7 @@ data first". Its tab stays from then on.
 - **Changes**: "Say or write a change" takes typed or dictated words, for which any dictation tool will do. Claude's
   answer is marked in the code and on the map until the owner presses Keep or Undo. Until then it also lists each field that
   came or went, `Run.source.kind: string` for one in a nested object, and a whole model as its name and number of fields. A
-  field that only moved within its model is not listed.
+  field that only moved up or down is not listed; one that moved into or out of a nested object is, on both sides.
 - **References**: a model in another sketch is always written with the name of that sketch, `LearningLoop.Lesson`. A bare name
   that exists only elsewhere gets a button that completes it, one for each sketch that has it.
 - **On to Decide**: Draft the decisions lists every open point (`?`) first; the ones left checked go along.
