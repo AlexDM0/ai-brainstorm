@@ -31,7 +31,7 @@ as Claude's; the page sends `"actor": "owner"`. The answer carries the new `revi
 an error answers 400 with `{ "error": "..." }`, also when a field holds a value of the wrong type (a number for a text, a
 text for a list).
 
-The server listens on this machine only. Every route answers 403 to a request for another host name than `localhost`,
+The server listens on this machine only. Every API route answers 403 to a request for another host name than `localhost`,
 `127.0.0.1` or `[::1]` with the board's port, and to one from a page of another origin. A `POST` without
 `Content-Type: application/json` answers 415. A refused request changes nothing.
 
