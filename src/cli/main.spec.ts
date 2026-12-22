@@ -116,7 +116,7 @@ describe('serve', () => {
   test('refuses a port in use, and leaves no board file behind', async () => {
     const { address } = await serve(boardFile('first.json'));
     const { port } = new URL(address);
-    expect(await refusalOf('serve', boardFile('second.json'), `--port=${port}`)).toBe(`Port ${port} is already in use; choose another one with --port.`);
+    expect(await refusalOf('serve', boardFile('second.json'), `--port=${port}`)).toBe(`Port ${port} cannot be opened: it is in use, or this user may not open it. Choose another one with --port.`);
 
     expect(readdirSync(scratch.folder).filter((name) => name.startsWith('second'))).toEqual([]);
   });

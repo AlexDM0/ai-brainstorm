@@ -22,9 +22,10 @@ interface RunningServer {
   stop(): Promise<void>;
 }
 
-class PortInUseError extends Error {
+/** Bun gives the same code for a port in use and for one that needs more rights, such as 80. */
+class PortUnavailableError extends Error {
   constructor(port: number) {
-    super(`Port ${port} is already in use; choose another one with --port.`);
+    super(`Port ${port} cannot be opened: it is in use, or this user may not open it. Choose another one with --port.`);
   }
 }
 
@@ -41,7 +42,7 @@ export async function runServer(settings: ServerRunSettings): Promise<number> {
 
     return exitCode;
   } catch (error) {
-    if (!(error instanceof BoardFileError || error instanceof PortInUseError)) throw error;
+    if (!(error instanceof BoardFileError || error instanceof PortUnavailableError)) throw error;
     console.error(error.message);
 
     return 1;
@@ -82,7 +83,7 @@ function serveOnPort(store: BoardStore, port: number): Bun.Server<undefined> {
   try {
     return serveBoard({ store, preferencesPath, port, isDevelopment: ServerEnvironment.isDevelopment });
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'EADDRINUSE') throw new PortInUseError(port);
+    if (error instanceof Error && 'code' in error && error.code === 'EADDRINUSE') throw new PortUnavailableError(port);
 
     throw error;
   }
