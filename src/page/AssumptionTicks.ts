@@ -7,7 +7,7 @@ export class AssumptionTicks {
 
   /**
    * Claude may have reworded an unticked assumption that is gone, so every text that is new beside it starts unticked.
-   * The gone text stays unticked too, since an undo can bring it back.
+   * The gone text stays unticked too, since Claude can bring it back.
    */
   follow(assumptions: Assumption[]): void {
     const texts = new Set(assumptions.map((assumption) => assumption.text));

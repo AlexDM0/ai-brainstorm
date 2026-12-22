@@ -40,7 +40,7 @@ describe('AssumptionTicks', () => {
     expect(confirmedAfter([assume('One user'), assume('Runs every week'), assume('In English')])).toEqual([0, 2]);
   });
 
-  test('leaves an unticked assumption unticked when it goes away and an undo brings it back', () => {
+  test('leaves an unticked assumption unticked when it goes away and comes back', () => {
     expect(confirmedAfter([assume('One user'), assume('In English')])).toEqual([0, 1]);
     expect(confirmedAfter([assume('One user'), assume('Runs weekly'), assume('In English')])).toEqual([0, 2]);
   });
