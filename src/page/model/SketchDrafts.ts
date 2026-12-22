@@ -39,7 +39,7 @@ interface Draft {
   text:             string;
   /** The board revision of the last answer; what an older board tells is outdated. */
   answeredRevision: number;
-  /** Edits sent on `basedOn` and not refused; the board tells by their id which of them landed. */
+  /** Edits sent on `basedOn` and not refused, and closing edits that may land yet; the board tells by their id which of them landed. */
   sentEdits:        SketchEdit[];
   /** The newest sketch from the server, kept aside while a request is under way or a word is being composed. */
   arrived:          ArrivedSketch | null;
@@ -134,13 +134,18 @@ export class SketchDrafts {
 
   /**
    * The edits that may not be on the server yet, for the moment the page closes and no answer can be awaited. Each names
-   * the edits it follows, so that the server can merge it with what landed.
+   * the edits it follows, so that the server can merge it with what landed. They count as sent from then on, because the
+   * page can come back from the back/forward cache.
    */
   unsentEdits(): Action[] {
     return [...this.drafts.values()].flatMap((draft) => {
       const isOnServer = draft.text === draft.base && draft.sentEdits.every((edit) => edit.source === draft.text);
 
-      return isOnServer ? [] : [{ ...editOf(draft), follows: draft.sentEdits.map((edit) => edit.editId) }];
+      if (isOnServer) return [];
+      const closingEdit = { ...editOf(draft), follows: draft.sentEdits.map((edit) => edit.editId) };
+      draft.sentEdits.push(closingEdit);
+
+      return [closingEdit];
     });
   }
 
@@ -158,15 +163,17 @@ export class SketchDrafts {
         const answer = await this.options.server.send([...(edit ? [edit] : []), ...following]);
         draft.answeredRevision = Math.max(draft.answeredRevision, answer.revision);
 
+        const mayLandYet = closingEditsAfter(edit, draft.sentEdits);
+
         if (edit) {
           draft.base = edit.source;
-          draft.sentEdits = [edit];
+          draft.sentEdits = [edit, ...mayLandYet];
         }
 
         // An action after the edit may have changed the source again; then only the sketch itself tells which text goes with the revision.
         if (following.length === 0) {
           draft.basedOn = Math.max(draft.basedOn, answer.revision);
-          draft.sentEdits = [];
+          draft.sentEdits = mayLandYet;
         }
 
         this.endRequest(draft);
@@ -215,8 +222,10 @@ export class SketchDrafts {
 
     if (sketch.revision > draft.basedOn) {
       const landed = draft.sentEdits.filter((edit) => sketch.acceptedEditIds.includes(edit.editId)).at(-1);
-      draft.base = landed?.source ?? draft.base;
-      draft.sentEdits = [];
+      const base = landed?.source ?? draft.base;
+      draft.base = base;
+      // The server merges an edit that lands later with this source, so that is what the text will have grown from.
+      draft.sentEdits = closingEditsAfter(landed, draft.sentEdits).map((edit) => ({ ...edit, source: mergeSources(base, edit.source, sketch.source) }));
     }
 
     const hasUnsentText = draft.text !== draft.base;
@@ -241,6 +250,13 @@ export class SketchDrafts {
       this.flush(draft.sketchId).catch((error: Error) => this.options.onFailure(error));
     });
   }
+}
+
+/** Only an edit that names what it follows can still land when the sketch has a newer revision; the server refuses any other. */
+function closingEditsAfter(settled: SketchEdit | null | undefined, sentEdits: SketchEdit[]): SketchEdit[] {
+  const later = settled ? sentEdits.slice(sentEdits.indexOf(settled) + 1) : sentEdits;
+
+  return later.filter((edit) => edit.follows !== undefined);
 }
 
 function editOf(draft: Draft): SketchEdit {

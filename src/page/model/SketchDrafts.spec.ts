@@ -62,7 +62,7 @@ function draftsWith(answers: Answer[], newestSketch = sketchAt(1, 'a\nb\n')) {
     merges,
     failures,
     text:          () => drafts.textOf(sketchAt(0, 'unknown')),
-    editIds:       () => requests.flat().flatMap((action) => (action.type === 'editSketch' && action.editId ? [action.editId] : [])),
+    editIds:       () => editIdsOf(requests.flat()),
     sendIsPlanned: () => pause !== null,
     typingPauses:  async () => {
       pause?.();
@@ -79,6 +79,7 @@ function draftsWith(answers: Answer[], newestSketch = sketchAt(1, 'a\nb\n')) {
 }
 
 const edit = (source: string, basedOn: number): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String) });
+const editIdsOf = (actions: Action[]) => actions.flatMap((action) => (action.type === 'editSketch' && action.editId ? [action.editId] : []));
 
 describe('SketchDrafts', () => {
   test('sends typed text once typing pauses, with the revision it grew from', async () => {
@@ -318,10 +319,11 @@ describe('SketchDrafts', () => {
       await setup.drafts.flush('loop', [{ type: 'keepSketchChange', change: 'M1' }]);
       expect(setup.drafts.unsentEdits()).toEqual([]);
       setup.drafts.write('loop', 'a\nb typed on\n');
-      expect(setup.drafts.unsentEdits()).toEqual([closingEdit('a\nb typed on\n', 1, setup.editIds())]);
+      const closing = setup.drafts.unsentEdits();
+      expect(closing).toEqual([closingEdit('a\nb typed on\n', 1, setup.editIds())]);
       setup.drafts.receive(boardWith(sketchAt(2, 'a\nb typed\n', setup.editIds())));
 
-      expect(setup.drafts.unsentEdits()).toEqual([closingEdit('a\nb typed on\n', 2, [])]);
+      expect(setup.drafts.unsentEdits()).toEqual([closingEdit('a\nb typed on\n', 2, editIdsOf(closing))]);
     });
 
     test('follows nothing once every edit was answered, and sends nothing without unsent words', async () => {
@@ -332,6 +334,75 @@ describe('SketchDrafts', () => {
       drafts.write('loop', 'a\nb typed on\n');
 
       expect(drafts.unsentEdits()).toEqual([closingEdit('a\nb typed on\n', 2, [])]);
+    });
+  });
+
+  describe('when the page comes back after it closed', () => {
+    /** An empty sketch that got one line, in a page that closed and came back. */
+    function backWithOneLine(answers: Answer[], newestSketch?: Sketch) {
+      const setup = draftsWith(answers, newestSketch);
+      setup.drafts.receive(boardWith(sketchAt(2, '')));
+      setup.drafts.write('loop', 'type A = 1');
+
+      return { ...setup, closingIds: editIdsOf(setup.drafts.unsentEdits()) };
+    }
+
+    test('holds each line once when the closing edit landed', () => {
+      const { drafts, text, closingIds } = backWithOneLine([]);
+      drafts.write('loop', 'type A = 1\ntype B = 2');
+      drafts.receive(boardWith(sketchAt(3, 'type A = 1', closingIds)));
+
+      expect(text()).toBe('type A = 1\ntype B = 2');
+    });
+
+    test('keeps the text when the closing edit did not land, and sends it again', async () => {
+      const { drafts, requests, text, typingPauses } = backWithOneLine([{ revision: 4 }]);
+      drafts.write('loop', 'type A = 1\ntype B = 2');
+      drafts.receive(boardWith(sketchAt(3, 'type C = 3')));
+      expect(text()).toBe('type A = 1\ntype B = 2\n\ntype C = 3');
+      await typingPauses();
+
+      expect(requests).toEqual([[edit('type A = 1\ntype B = 2\n\ntype C = 3', 3)]]);
+    });
+
+    test('names the first closing edit when it closes again', () => {
+      const { drafts, closingIds } = backWithOneLine([]);
+      drafts.write('loop', 'type A = 1\ntype B = 2');
+
+      expect(closingIds).toHaveLength(1);
+      expect(drafts.unsentEdits()).toEqual([{ ...edit('type A = 1\ntype B = 2', 2), follows: closingIds } as Action]);
+    });
+
+    test('still knows the closing edit when the edit before it is answered later', async () => {
+      const { drafts, text, duringNextSend } = draftsWith([{ revision: 2 }]);
+      let closingIds: string[] = [];
+      drafts.write('loop', 'a\nb\nnote: s\n');
+      duringNextSend(() => {
+        drafts.write('loop', 'a\nb\nnote: s\ntype A = 1\n');
+        closingIds = editIdsOf(drafts.unsentEdits());
+      });
+      await drafts.flush('loop');
+      drafts.write('loop', 'a\nb\nnote: s\ntype A = 12\n');
+      drafts.receive(boardWith(sketchAt(3, 'a\nb\nnote: s\ntype A = 1\n', closingIds)));
+
+      expect(text()).toBe('a\nb\nnote: s\ntype A = 12\n');
+    });
+
+    test('still knows the closing edit when a board from before it arrives first', () => {
+      const { drafts, text, closingIds } = backWithOneLine([]);
+      drafts.receive(boardWith(sketchAt(3, 'type C = 3')));
+      drafts.write('loop', 'type A = 12\n\ntype C = 3');
+      drafts.receive(boardWith(sketchAt(4, 'type A = 1\n\ntype C = 3', closingIds)));
+
+      expect(text()).toBe('type A = 12\n\ntype C = 3');
+    });
+
+    test('forgets the closing edit once a later edit is answered', async () => {
+      const { drafts, typingPauses } = backWithOneLine([{ revision: 3 }]);
+      drafts.write('loop', 'type A = 1\ntype B = 2');
+      await typingPauses();
+
+      expect(drafts.unsentEdits()).toEqual([]);
     });
   });
 });

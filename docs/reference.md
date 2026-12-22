@@ -112,7 +112,8 @@ also those that changed nothing. A request with an id that is listed already is 
 applied, the other actions included, so a sender that lost the answer can send the same request again.
 
 `follows` is for a sender that cannot wait for an answer, such as the page while it closes. It lists the `editId`s of the
-edits sent before this one on the same `basedOn` whose outcome is unknown; the list may be empty. An older `basedOn` is
+edits sent before this one whose outcome is unknown: those on the same `basedOn`, and those with a `follows` of their own
+that the sketch did not list yet at that revision. The list may be empty. An older `basedOn` is
 then no reason to refuse: the edit is merged with what changed since the listed edit that landed, or since `basedOn` when
 none did, and its references follow the sketches renamed since. It is refused, as a proposal is, when both sides changed the same lines, and when the server restarted since.
 
