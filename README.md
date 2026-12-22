@@ -43,6 +43,17 @@
   <img src="docs/app-store/explore-dark.png" width="100%" alt="The same Explore view in dark mode">
 </p>
 
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/app-store/model.png" width="100%" alt="Model, as code: the sketches on the left, the sketch Onboarding plan in the middle as colour-coded pseudocode with a line Claude proposes marked in orange, a type that is not modelled yet and an open point, and on the right the changes said so far, two kept and one with Keep and Undo">
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/app-store/model-map.png" width="100%" alt="The same sketch as a map: every model a card, with lines to the models it refers to, and a dashed card for a model from another sketch">
+    </td>
+  </tr>
+</table>
+
 ## About
 
 A brainstorm with Claude is a conversation, and conversations scroll away. After an hour nobody can say which ideas
@@ -60,9 +71,14 @@ settled decisions become a plan that cites every one of them.
 clusters by subject. What was said but not taken in waits in the possibilities row: ten at most, ranked, drag to
 reorder. Arrows show what builds on what, red dashes show tensions, and alternatives are marked as a choice.
 
-**Sketch the data, if you want to.** Ask for the Model step and a tab appears between Explore and Decide. Say what the
-data looks like, or type it, as TypeScript-flavoured pseudocode in as many sketches as you like. Claude's changes come in
-marked, to keep or undo, and every `?` you leave open goes along to the decision list.
+**Sketch the data, if you want to.** Ask for the Model step and a tab appears between Explore and Decide. Say or dictate
+what the data looks like and Claude models it, or type it yourself as TypeScript-flavoured pseudocode: `interface`, `type`,
+primitives, unions. It is never run, only coloured and checked as you type, with a one-click fix for most slips. Claude's
+changes come in marked, to keep or undo, and never overwrite what you are typing.
+
+**One model, two views, many sketches.** Switch a sketch between code and a map of its models. Keep as many sketches as you
+like, compare them side by side, and let one refer to a model in another, as `LearningLoop.Lesson`. Every `?` you leave open
+goes along to the decision list.
 
 **Every decision argued in full.** Each card carries why it matters, the facts behind it, and every option with its
 strongest case for (👍), its hardest case against (⚔️) and what it leads to (→), then Claude's position and what would
@@ -79,7 +95,8 @@ it is done. Comment on any paragraph from the page; Claude rewrites it in place.
 join the graph as a node tied to the ideas they concern, after a second agent has checked them against their sources.
 
 **Only wakes Claude when you ask.** A watcher polls the board without spending tokens and wakes Claude only when you
-press a button that asks for something, like Draft the decisions or Next, or say something about a data sketch. Ordinary edits on the board cost nothing.
+press a button that asks for something, like Draft the decisions or Next, or say something about a data sketch. Ordinary
+edits on the board cost nothing.
 
 **A calm layout.** A physics layout keeps clusters apart and routes every edge around the balloons in its way, with a
 hidden control point per edge the way vis.js does it. Zoom out far enough and clusters fold into one balloon each.
@@ -96,7 +113,8 @@ hidden control point per edge the way vis.js does it. Zoom out far enough and cl
 | **Research and review agents** | background subagents | Look things up, and check the research and the plan for accuracy. |
 
 The whole session lives in one `board.json` beside `plan.md` and `history.md`, in the brainstorm's folder. Move the
-folder and the brainstorm moves with it; `brainstorm serve` on that file picks it up again.
+folder and the brainstorm moves with it; `brainstorm serve` on that file picks it up again. Boards from earlier versions
+still open, and a damaged file is reported and left as it is, never overwritten.
 
 ## Get started
 
@@ -123,8 +141,8 @@ Open Claude Code in any project and type:
 ```
 
 Then say what you want to think through. Claude starts the board, tells you its address, and the balloons start
-appearing as you talk. Press `1` `2` `3` to switch between Explore, Decide and Plan. Want to sketch the data
-first? Ask for it, and Model joins them.
+appearing as you talk. Press `1` `2` `3` to switch between Explore, Decide and Plan. Want to sketch the data first? Ask
+Claude, or press `2` before there are decisions and choose **Model the data first**; Model then joins the tabs.
 
 > [!TIP]
 > Want the brainstorm without the board? `/brainstorm` runs the same session in the chat alone.
@@ -175,3 +193,4 @@ official installer.
 
 - **[Reference](docs/reference.md)**: the `brainstorm` commands, the HTTP API Claude uses, the page's keys, the
   watcher, and what is not in the prototype yet.
+- **[Constitution](CONSTITUTION.md)**: the rules the code follows, and where this repository differs from them.

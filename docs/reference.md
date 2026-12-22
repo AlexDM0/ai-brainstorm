@@ -20,16 +20,16 @@ the server stops, names the file and the field, and leaves the file as it was.
 - The server owns `board.json`, the single source of truth. Every change, from the page or from Claude, goes through
   its API, is written to the file and pushed to every open page over server-sent events. No reload.
 - Claude changes the board with plain `curl` requests.
-- Claude is not told when the owner changes the board. The owner says so in the conversation, and Claude then asks
-  what changed since the revision it last saw.
+- The watcher tells Claude when the owner asks for something on the page. Claude is not told of other changes: the owner
+  says so in the conversation, and Claude then asks what changed since the revision it last saw.
 
 ## API for Claude
 
 Every change is a `POST /api/actions` with one action, a list, or `{ "actions": [...] }`. A list lands as a whole or
 not at all. Ideas, and clusters, are named by id or by their exact label (case is ignored). Requests from `curl` count
 as Claude's; the page sends `"actor": "owner"`. The answer carries the new `revision` and a one-line summary per action;
-an error answers 400 with `{ "error": "..." }`, also when a field
-holds a value of the wrong type (a number for a text, a text for a list).
+an error answers 400 with `{ "error": "..." }`, also when a field holds a value of the wrong type (a number for a text, a
+text for a list).
 
 ```bash
 curl -s localhost:4400/api/actions -H 'Content-Type: application/json' -d '[
@@ -49,7 +49,7 @@ The whole board: `curl -s localhost:4400/api/board`.
 
 | Action | Fields | Effect |
 | --- | --- | --- |
-| `addIdea` | `label`, `author` (`owner` or `claude`, default the caller), `place` (`board` or `arrived`), `buildsOn`, `pullsAgainst`, `cluster` | A new balloon. `arrived` puts it in the strip under the graph for the owner to pull in or dismiss |
+| `addIdea` | `label`, `author` (`owner` or `claude`, default the caller), `place` (`board` or `possible`), `buildsOn`, `pullsAgainst`, `cluster`, `source`, `reason` | A new balloon. `possible` puts it in the possibilities row under the graph, which holds ten, for the owner to pull in or dismiss; `arrived` means the same |
 | `link` | `from`, `to`, `kind` (`buildsOn` default, `pullsAgainst` or `alternativeTo`) | `from` builds on `to` (drawn with an arrow); a pull is a tension; alternatives are a choice |
 | `rankPossibilities` | `ideas` | Orders the possibilities row, first on the left |
 | `describeIdea` | `idea`, `source`, `reason` | The sentence an idea came from and Claude's reason, shown in its detail area |
@@ -58,7 +58,8 @@ The whole board: `curl -s localhost:4400/api/board`.
 | `pin` | `idea`, `pinned` | Marks an idea as central |
 | `rename` | `idea`, `label` | Fixes a misheard label; the id stays |
 | `merge` | `keep`, `absorb` | `absorb` disappears; its links move to `keep` |
-| `proposeCut` | `idea`, `reason` | Claude proposes a cut; the owner accepts (X) or keeps (K) |
+| `proposeCut` | `idea`, `reason` | Claude proposes a cut; the owner accepts it (`D`) or keeps the idea (`V`) |
+| `answerProposedCut` | `idea`, `accept` | The owner's answer to it |
 | `setCutObjection` | `idea`, `reason` (or `null`) | Shown if the owner cuts an idea others build on |
 | `cluster` | `label`, `ideas` | Groups ideas under a subject |
 | `foldCluster` | `cluster`, `folded` | |
@@ -117,9 +118,12 @@ assumptions are one group, `A`. Comments on the plan are named `C1`, `C2`, … i
 | `focusDecision` | `decision` | The point in focus on the page |
 | `answerDecision` | `decision`, `option` and/or `text` | The owner's answer: an option key, or anything typed in Other |
 | `decide` | `decision`, `outcome`, `option` | Claude records the point as settled; `outcome` is the one-line reason the plan cites |
+| `confirmCurrent` | `decisions` | Claude checked these after an answer upstream, and they still hold |
 | `reopenDecision` | `decision` | Opens it again; settled points that depend on it are marked to check |
 | `confirmAssumptions` | `indices` | The owner confirms working assumptions by position |
 | `pullOutAssumption` | `index` | The owner pulls one out to decide on its own |
+| `requestPlan` | | The owner pressed Go to Plan (a request: it wakes Claude) |
+| `setPlanProgress` | `step` (or `null`) | What Claude is doing on the plan, shown with a spinner; `null` when it is done |
 | `commentOnPlan` | `blockIndex`, `excerpt`, `text` | The owner's comment on one part of the plan (a request: it wakes Claude) |
 | `resolvePlanComment` | `comment` | Claude handled it, and it disappears |
 | `setPlan` | `markdown`, `updatedNote` | The plan document; `#D3` cites a decision, `[Proposed]` and `[Open]` mark what is not settled. The first `setPlan` after `completeReview` keeps the review mark, since it takes in what the review found; the next one clears it. A review that is still running keeps running |
@@ -128,21 +132,23 @@ assumptions are one group, `A`. Comments on the plan are named `C1`, `C2`, … i
 Decision content: `title`, `kind` (`redLine`, `contested`, `assumptions`, `raised`), `sources` (ideas), `whyItMatters`,
 `buildsOn`, `dependsOn` (decision ids), `facts` (`text`, `source`, `verified`), `options` (`key`, `label`, `author`,
 `caseFor`, `caseAgainst`, `leadsTo`), `position`, `positionOption`, `flip`, `waitingOn` (a fact being checked),
-`claudeReply` (the answer to what the owner typed in Other), `illustration` (optional markup, usually an SVG mock-up), and for the group `A`, `assumptions` (`text`, `reason`).
+`claudeReply` (the answer to what the owner typed in Other), `illustration` (optional markup, usually an SVG mock-up), and
+for the group `A`, `assumptions` (`text`, `reason`).
 
 ### Research and reviews
 
 | Action | Fields | Effect |
 | --- | --- | --- |
 | `requestResearch` | `question`, `idea` | The owner asks for research (a request: it wakes Claude through the watcher) |
-| `addResearch` | `question`, `ideas`, `decisions` | Claude starts research `R1`, `R2`, …; it shows as running |
+| `addResearch` | `question`, `title`, `ideas`, `decisions` | Claude starts research `R1`, `R2`, …; it shows as running |
 | `completeResearch` | `research`, `summary`, `body` (markdown), `sources` (`title`, `url`) | The findings; sending it again rewrites them in place |
 | `attachResearch` | `research`, `ideas`, `decisions` | Links research to balloons or decisions |
 | `startReview`, `completeReview` | `target` (`plan` or a research id), `verdict`, `notes` | A separate agent's check; the page shows only that it ran |
 
 `POST /api/undo` undoes the owner's last change; the page uses it for `Z`. In a sketch it takes out only what that
 change did: what came after it, such as a change Claude proposed, stays. `undone` in the answer is `false` when all of it
-had changed since, so that nothing was taken back; `keptIn` names the sketches where part of it stayed. Undoing a rename restores only the references the rename changed.
+had changed since, so that nothing was taken back; `keptIn` names the sketches where part of it stayed. Undoing a rename
+restores only the references the rename changed.
 Undoing a change to decisions, or the start of deciding, also puts back the phase, the point in focus and whether deciding
 had started, each only where it still is as that change left it. The start of deciding is not undone once a point was
 raised, answered or settled since: its decisions stay as they are.
@@ -150,14 +156,38 @@ raised, answered or settled since: its decisions stay as they are.
 ## On the page
 
 Every shortcut sits under the left hand, so the right hand can stay on the mouse. Keys act on the balloon under the
-pointer; `` ` `` (or `?`) lists them. `D` out of scope, `A` park, `X` deletes it from the board altogether, `C` pin, `E` rename, `F` fold a cluster,
-on a cut Claude proposes, `D` accepts it and `V` keeps it, `T` on an arrival pulls it in, `R` on a list row restores it, `Z`
-undoes. Click selects, Shift-click selects a second, `G` merges the second into the first. Typing with no balloon under
-the pointer finds one. Balloons can be dragged.
+pointer; `` ` `` (or `?`) lists them. `D` out of scope, `A` park, `X` deletes it from the board altogether, `C` pin, `E`
+rename, `F` fold a cluster, on a cut Claude proposes, `D` accepts it and `V` keeps it, `T` on a possibility pulls it in, `R`
+on a list row restores it, `Z` undoes. Click selects and shows the idea's details, Shift-click selects a second, `G` merges
+the second into the first. Typing with no balloon under the pointer finds one. Balloons can be dragged.
 
 Drag the background to pan; scroll or pinch to zoom; `W` fits everything back in view. The holding lists sit folded in
-the top-right corner; click them or press `Q` to open them. The legend opens from the button beside them. `1` `2` `3` switch to Explore, Decide and Plan, or
-`1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started; in Decide, `Tab` types in Other.
+the top-right corner; click them or press `Q` to open them. The legend opens from the button beside them. `1` `2` `3`
+switch to Explore, Decide and Plan, or `1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started;
+in Decide, `Tab` types in Other.
+
+### The Model step
+
+The step starts when the owner asks Claude for it, or presses Decide while there are no decisions yet and chooses "Model the
+data first". Its tab stays from then on.
+
+- **Sketches**, on the left: every sketch with its models, New sketch, and Compare, which shows them all side by side. The
+  name above a sketch can be changed in place; Duplicate copies it. A sketch can be removed only through the API.
+- **Code**: the source, coloured and checked while typing. Notes beside a line say what is wrong, with a button that fixes
+  it where there is one obvious fix; a type that is not modelled yet is a hint, with a button that adds it. A plain sentence
+  typed between the code is no error: "Model this" sends it to Claude and takes the line out.
+- **Map**: the same sketch as cards with lines for the references. Models of other sketches show as dashed cards. A click on
+  a card selects it, so that what is said next is about that model.
+- **Changes**: "Say or write a change" takes typed or dictated words, for which any dictation tool will do. Claude's
+  answer is marked in the code and on the map until the owner presses Keep or Undo.
+- **References**: a model in another sketch is always written with the name of that sketch, `LearningLoop.Lesson`. A bare name
+  that exists only elsewhere gets a button that completes it.
+- **On to Decide**: Draft the decisions lists every open point (`?`) first; the ones left checked go along.
+
+`Tab` indents and `Shift` `Tab` takes the indent off, `Cmd` or `Ctrl` with `Enter` sends what is said, `Esc` leaves a field,
+and `Z` undoes outside one. The check reads `interface`, `type` and `enum`, primitives, literals, unions, arrays, optional
+fields, nested objects and line comments; type parameters on a declaration, function types and block comments it does not
+read.
 
 ## Watching for the owner's changes
 
@@ -177,5 +207,5 @@ bun test
 
 ## Not in this prototype
 
-Drilling into a cluster, a page-drafted decision list (the list waits for Claude), and an MCP endpoint. The undo history is kept in the
-server's memory and is lost on restart.
+Drilling into a cluster, a page-drafted decision list (the list waits for Claude), removing a sketch from the page, and an
+MCP endpoint. The undo history is kept in the server's memory and is lost on restart.
