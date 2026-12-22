@@ -38,7 +38,7 @@ describe('a removed idea', () => {
     scratch.owner({ type: 'removeIdea', idea: 'Report' });
     scratch.claude({ type: 'addIdea', label: 'Report', reason: 'Asked for again' });
     expect(scratch.store.undo()).toMatchObject({ undone: false, keptIn: ['Report'] });
-    expect(scratch.idea('report').reason).toBe('Asked for again');
+    expect(scratch.idea('report-2').reason).toBe('Asked for again');
 
     scratch.owner({ type: 'removeIdea', idea: 'Base' });
     scratch.claude({ type: 'rename', idea: 'Report', label: 'base' });
@@ -46,13 +46,13 @@ describe('a removed idea', () => {
     expect(labels()).toEqual(['base']);
   });
 
-  test('stays away when Claude added it again and merged it into another', () => {
+  test('comes back when Claude added a new one with its name and merged that into another', () => {
     scratch.owner({ type: 'removeIdea', idea: 'Report' });
     scratch.claude({ type: 'addIdea', label: 'Report' }, { type: 'addIdea', label: 'Other' });
     scratch.claude({ type: 'merge', keep: 'Other', absorb: 'Report' });
 
-    expect(scratch.store.undo().undone).toBe(false);
-    expect(labels()).toEqual(['Base', 'Other']);
+    expect(scratch.store.undo().undone).toBe(true);
+    expect(labels()).toEqual(['Base', 'Other', 'Report']);
   });
 
   test('stays away when the possibilities row filled up since', () => {
