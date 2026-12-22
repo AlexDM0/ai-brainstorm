@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { type Mock, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { createSeededRandom } from '../../lib/source-lines/testing/SeededRandom.ts';
 import { type Action, type Author, type Board, possibilitiesLimit } from '../../shared/board.ts';
+import * as WriteBoardFile from '../adapters/board-file/WriteBoardFile.ts';
 import { ScratchBoard } from '../testing/ScratchBoard.ts';
 import type { EntityKey } from '../transaction/@types/EntityTypes.ts';
 import { BoardActionError } from '../transaction/BoardActionError.ts';
@@ -16,13 +17,19 @@ const STEPS_PER_ROUND = 90;
 const LABELS = ['Cost', 'cost!', 'Report', 'Scope', 'Outcomes', 'Baseline', 'Reuse', 'Audience', 'Format', 'Storage', 'Editor', 'Reader', 'Topic', 'Survey', 'Review', 'Archive'];
 const CLUSTER_LABELS = ['Group', 'group!', 'Other group'];
 
-let scratch: ScratchBoard;
+let scratch:          ScratchBoard;
+let writingBoardFile: Mock<typeof WriteBoardFile.writeBoardFile>;
 
+/** Nothing here reads the file back, and thousands of writes that wait for the disk go over the time limit on a busy machine. */
 beforeEach(() => {
+  writingBoardFile = spyOn(WriteBoardFile, 'writeBoardFile').mockImplementation(() => {});
   scratch = new ScratchBoard();
 });
 
-afterEach(() => scratch.remove());
+afterEach(() => {
+  scratch.remove();
+  writingBoardFile.mockRestore();
+});
 
 /** Most of the names are there from the start, some of them linked and grouped, since an action on what is not there is refused. */
 function startRound(): void {
@@ -137,7 +144,7 @@ function labelsTouchedLast(board: Board, labelsWithout: string[]): string[] {
   return labels.length > 0 ? labels : labelsWithout;
 }
 
-const idsOn = (board: Board) => (['idea', 'link', 'cluster', 'decision'] as const).flatMap((kind) => EntityUtil.listOf(board, kind).map(({ id }) => EntityUtil.keyOf(kind, id)));
+const idsOn = (board: Board) => new Set((['idea', 'link', 'cluster', 'decision'] as const).flatMap((kind) => EntityUtil.listOf(board, kind).map(({ id }) => EntityUtil.keyOf(kind, id))));
 
 test('the board holds together after each step, and the work of Claude stays', () => {
   let undoCount = 0;
@@ -167,27 +174,28 @@ test('the board holds together after each step, and the work of Claude stays', (
       }
 
       const after = scratch.board;
+      const [idsBefore, idsAfter] = [idsOn(before), idsOn(after)];
       const problems = problemsOn(after);
 
       if (isUndo) {
-        for (const id of addedByClaude) if (idsOn(before).includes(id) && !idsOn(after).includes(id)) problems.push(`the undo took off ${id} of Claude`);
+        for (const id of addedByClaude) if (idsBefore.has(id) && !idsAfter.has(id)) problems.push(`the undo took off ${id} of Claude`);
 
-        for (const id of idsOn(after)) if (!idsOn(before).includes(id) && takenAwayByClaude.has(id)) problems.push(`the undo brought back ${id}, which Claude took away`);
+        for (const id of idsAfter) if (!idsBefore.has(id) && takenAwayByClaude.has(id)) problems.push(`the undo brought back ${id}, which Claude took away`);
 
         for (const { id, reason } of after.ideas) if (reasonsByClaude.has(id) && reasonsByClaude.get(id) !== reason) problems.push(`the undo changed what Claude wrote on ${id}`);
       }
 
       expect({ seed, step, problems }).toEqual({ seed, step, problems: [] });
 
-      for (const id of idsOn(after)) {
-        if (idsOn(before).includes(id)) continue;
+      for (const id of idsAfter) {
+        if (idsBefore.has(id)) continue;
         takenAwayByClaude.delete(id);
 
         if (!isUndo && actor === 'claude') addedByClaude.add(id);
       }
 
-      for (const id of idsOn(before)) {
-        if (idsOn(after).includes(id)) continue;
+      for (const id of idsBefore) {
+        if (idsAfter.has(id)) continue;
         addedByClaude.delete(id);
         reasonsByClaude.delete(EntityUtil.kindAndIdOf(id)[1]);
 
@@ -226,12 +234,17 @@ test('an undo directly after an action restores the board as it was', () => {
     startRound();
 
     for (let step = 1; step <= STEPS_PER_ROUND; step++) {
+      const actions = Array.from({ length: 1 + random(3) }, () => randomAction(random, labelsOfRound(seed)));
+
+      if (random(2) !== 0) {
+        wasTaken('claude', actions);
+        continue;
+      }
+
       const before = contentOf(scratch.board);
       const entries = scratch.board.history.length;
-      const actions = Array.from({ length: 1 + random(3) }, () => randomAction(random, labelsOfRound(seed)));
-      const actor = random(2) === 0 ? 'owner' : 'claude';
 
-      if (!wasTaken(actor, actions) || actor === 'claude' || scratch.board.history.length === entries) continue;
+      if (!wasTaken('owner', actions) || scratch.board.history.length === entries) continue;
 
       try {
         const { keptIn } = scratch.store.undo(scratch.board.revision);
