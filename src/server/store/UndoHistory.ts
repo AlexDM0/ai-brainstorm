@@ -34,7 +34,11 @@ export class UndoHistory {
     if (step) extendUndoStep(step.sketches, sketch);
   }
 
-  takeLast(): UndoStep | undefined {
-    return this.steps.pop();
+  last(): UndoStep | undefined {
+    return this.steps.at(-1);
+  }
+
+  removeLast(): void {
+    this.steps.pop();
   }
 }

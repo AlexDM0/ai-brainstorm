@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmdirSync } from 'node:fs';
 import type { Board } from '../../shared/board.ts';
+import { BoardFileError } from '../adapters/board-file/BoardFileError.ts';
 import { BoardActionError } from '../transaction/BoardActionError.ts';
 import { ScratchBoard } from '../testing/ScratchBoard.ts';
 
@@ -72,7 +73,92 @@ describe('a list of actions', () => {
   });
 });
 
+describe('a change that cannot be written', () => {
+  /** A folder in the place of the temporary file makes each write fail. */
+  function whileWritesFail(attempt: () => void): void {
+    mkdirSync(`${scratch.file}.tmp`);
+
+    try {
+      expect(attempt).toThrow(BoardFileError);
+    } finally {
+      rmdirSync(`${scratch.file}.tmp`);
+    }
+  }
+
+  const sketchRevision = () => scratch.board.sketches.find((sketch) => sketch.name === 'Example')?.revision ?? 0;
+
+  function addSketch(source: string): void {
+    scratch.claude({ type: 'startModelling' }, { type: 'removeSketch', sketch: 'Sketch 1' }, { type: 'addSketch', name: 'Example', source });
+  }
+
+  function edit(source: string): void {
+    scratch.owner({ type: 'editSketch', sketch: 'Example', source, basedOn: sketchRevision() });
+  }
+
+  test('is not on the board, in the file, in the undo history or with the listeners', () => {
+    scratch.owner({ type: 'addIdea', label: 'Baseline' });
+    const boardBefore = structuredClone(scratch.board);
+    const fileBefore = scratch.readFile();
+    const heard: Board[] = [];
+    scratch.store.subscribe((board) => heard.push(board));
+    whileWritesFail(() => scratch.owner({ type: 'addIdea', label: 'Outcomes' }));
+
+    expect(scratch.board).toEqual(boardBefore);
+    expect(scratch.readFile()).toBe(fileBefore);
+    expect(heard).toEqual([]);
+    expect(scratch.store.undo().summaries).toEqual(['undid: added "Baseline" (owner)']);
+  });
+
+  test('can be an undo, which can then be done again', () => {
+    scratch.owner({ type: 'addIdea', label: 'Baseline' });
+    const boardBefore = structuredClone(scratch.board);
+    const heard: Board[] = [];
+    scratch.store.subscribe((board) => heard.push(board));
+    whileWritesFail(() => scratch.store.undo());
+
+    expect(scratch.board).toEqual(boardBefore);
+    expect(heard).toEqual([]);
+    expect(scratch.store.canUndo()).toBe(true);
+    scratch.store.undo();
+    expect(scratch.board.ideas).toEqual([]);
+    expect(scratch.store.canUndo()).toBe(false);
+  });
+
+  test('leaves no source behind that a later proposal is merged with', () => {
+    addSketch('first\nmiddle\nlast');
+    whileWritesFail(() => edit('lost\nmiddle\nlast'));
+    edit('first\nmiddle\nlast, typed');
+    const readRevision = sketchRevision();
+    edit('first, typed\nmiddle\nlast, typed');
+    scratch.claude({ type: 'proposeSketchChange', sketch: 'Example', source: 'first\nmiddle\nlast, typed\nproposed', basedOn: readRevision, result: 'Added a line' });
+
+    expect(scratch.board.sketches[0]?.source).toBe('first, typed\nmiddle\nlast, typed\nproposed');
+  });
+
+  test('leaves typing one history entry and one undo step', () => {
+    addSketch('');
+    edit('a');
+    const entries = scratch.board.history.length;
+    whileWritesFail(() => edit('ab'));
+    expect(scratch.board.history).toHaveLength(entries);
+    edit('abc');
+
+    expect(scratch.board.history).toHaveLength(entries);
+    scratch.store.undo();
+    expect(scratch.board.sketches[0]?.source).toBe('');
+  });
+});
+
 describe('listeners', () => {
+  test('hear of a change when it can be undone already', () => {
+    const undoable: boolean[] = [];
+    scratch.store.subscribe(() => undoable.push(scratch.store.canUndo()));
+    scratch.owner({ type: 'addIdea', label: 'Baseline' });
+    scratch.store.undo();
+
+    expect(undoable).toEqual([true, false]);
+  });
+
   test('hear every new board until they leave', () => {
     const revisions: number[] = [];
     const leave = scratch.store.subscribe((board) => revisions.push(board.revision));

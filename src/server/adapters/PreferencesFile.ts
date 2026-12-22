@@ -5,11 +5,20 @@ import { writeFileAtomically } from './WriteFileAtomically.ts';
 
 const THEMES: ThemePreference[] = ['system', 'light', 'dark'];
 
+/** A file that cannot be used counts as no choice; the next save replaces it. */
 export function readPreferences(filePath: string): UserPreferences {
   if (!existsSync(filePath)) return { theme: 'system' };
-  const stored: Partial<UserPreferences> = JSON.parse(readFileSync(filePath, 'utf8'));
+  const stored = parsedPreferences(readFileSync(filePath, 'utf8'));
 
-  return { theme: THEMES.find((theme) => theme === stored.theme) ?? 'system' };
+  return { theme: THEMES.find((theme) => theme === stored?.theme) ?? 'system' };
+}
+
+function parsedPreferences(text: string): Partial<UserPreferences> | null {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 export function writePreferences(filePath: string, change: { theme?: JsonValue }): UserPreferences {

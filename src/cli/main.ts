@@ -1,18 +1,18 @@
 #!/usr/bin/env bun
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DEFAULT_PORT, notAPortSentence, portNumberIn } from '../shared/PortNumber.ts';
+import { CommandLineError, readCommandArguments } from './CommandArguments.ts';
 
 const repositoryFolder = resolve(realpathSync(import.meta.dir), '../..');
-const serverEntry = resolve(repositoryFolder, 'src/server/main.ts');
-const watcherEntry = resolve(repositoryFolder, 'scripts/watchBoard.ts');
-const defaultPort = '4400';
 
 const usage = `brainstorm: the brainstorm board
 
 Usage:
   brainstorm serve [board.json] [--port <port>] [--topic "<question>"]
       Serve the board for one brainstorm. The board file defaults to ./board.json and is
-      created when missing; the topic only applies to a new board. Port defaults to ${defaultPort}.
+      created when missing, with its folder; the topic only applies to a new board. Port
+      defaults to ${DEFAULT_PORT}.
   brainstorm watch [port]
       Print a line each time User presses a request button on the board (for Claude's Monitor).
   brainstorm help
@@ -21,55 +21,32 @@ Usage:
 Board code: ${repositoryFolder}
 Full HTTP API: ${repositoryFolder}/docs/reference.md`;
 
-interface ParsedArguments {
-  positional: string[];
-  options:    Map<string, string>;
+function portIn(text: string | undefined): number {
+  if (text === undefined) return DEFAULT_PORT;
+  const port = portNumberIn(text);
+
+  if (port === null) throw new CommandLineError(notAPortSentence(text));
+
+  return port;
 }
 
-function parseArguments(commandArguments: string[]): ParsedArguments {
-  const positional: string[] = [];
-  const options = new Map<string, string>();
+/** Runs in this process, not in a child: a child would go on, and keep the board file, when this process is killed. */
+async function serve(commandArguments: string[]): Promise<number> {
+  const { positional, options } = readCommandArguments(commandArguments, { positionalLimit: 1, optionNames: ['port', 'topic'] });
+  const port = portIn(options.get('port'));
+  const boardFilePath = resolve(positional[0] ?? 'board.json');
+  const [{ runServer }, { ServerEnvironment }] = await Promise.all([import('../server/RunServer.ts'), import('../server/ServerEnvironment.ts')]);
+  process.chdir(repositoryFolder);
 
-  for (let i = 0; i < commandArguments.length; i++) {
-    const argument = commandArguments[i] ?? '';
-
-    if (!argument.startsWith('--')) {
-      positional.push(argument);
-      continue;
-    }
-
-    const value = commandArguments[i + 1];
-
-    if (value === undefined) throw new Error(`${argument} needs a value`);
-    options.set(argument.slice(2), value);
-    i++;
-  }
-
-  return { positional, options };
+  return runServer({ boardFilePath, topic: options.get('topic') ?? ServerEnvironment.topic, port });
 }
 
-async function runChild(command: string[], environment: Record<string, string>): Promise<number> {
-  const child = Bun.spawn(command, {
-    cwd:   repositoryFolder,
-    env:   { ...process.env, ...environment },
-    stdio: ['inherit', 'inherit', 'inherit'],
-  });
+async function watch(commandArguments: string[]): Promise<number> {
+  const { positional } = readCommandArguments(commandArguments, { positionalLimit: 1, optionNames: [] });
+  const port = portIn(positional[0]);
+  const { watchBoard } = await import('./BoardWatcher.ts');
 
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => child.kill(signal));
-
-  return child.exited;
-}
-
-async function serve(parsed: ParsedArguments): Promise<number> {
-  const boardFile = resolve(parsed.positional[0] ?? 'board.json');
-  const topic = parsed.options.get('topic');
-  const port = parsed.options.get('port') ?? defaultPort;
-
-  return runChild([process.execPath, serverEntry, boardFile], topic === undefined ? { PORT: port } : { PORT: port, TOPIC: topic });
-}
-
-async function watch(parsed: ParsedArguments): Promise<number> {
-  return runChild([process.execPath, watcherEntry, parsed.positional[0] ?? defaultPort], {});
+  return watchBoard(port);
 }
 
 async function main(commandArguments: string[]): Promise<number> {
@@ -77,9 +54,9 @@ async function main(commandArguments: string[]): Promise<number> {
 
   switch (command) {
     case 'serve':
-      return serve(parseArguments(rest));
+      return serve(rest);
     case 'watch':
-      return watch(parseArguments(rest));
+      return watch(rest);
     case undefined:
     case 'help':
     case '--help':
@@ -94,4 +71,15 @@ async function main(commandArguments: string[]): Promise<number> {
   }
 }
 
-process.exit(await main(Bun.argv.slice(2)));
+async function exitCodeOf(commandArguments: string[]): Promise<number> {
+  try {
+    return await main(commandArguments);
+  } catch (error) {
+    if (!(error instanceof CommandLineError)) throw error;
+    console.error(error.message);
+
+    return 1;
+  }
+}
+
+process.exit(await exitCodeOf(Bun.argv.slice(2)));

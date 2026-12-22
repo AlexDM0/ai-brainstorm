@@ -22,6 +22,7 @@ export class ScratchBoard {
     mkdirSync(SCRATCH_ROOT, { recursive: true });
     this.folder = mkdtempSync(join(SCRATCH_ROOT, 'board-'));
     this.store = new BoardStore(this.file, topic);
+    this.store.createMissingFile();
   }
 
   get file(): string {

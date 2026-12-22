@@ -35,11 +35,13 @@ Before the first reply of the session:
    with the longest timeout, and start it again each time it expires. It polls the board without costing tokens and
    prints a line only when User asks Claude for something on the page: to model the data, something said about a
    sketch, "Draft the decisions", Next on a decision (User's answer), Go to Plan, or a comment on the plan. Ordinary
-   edits, typing in a sketch included, never wake Claude.
+   edits, typing in a sketch included, never wake Claude. It does not print requests from before it started: after each
+   new start, read `/api/changes` since the last revision seen.
 4. Tell User in one line where the board is (`http://localhost:<port>`), and that changes they make there reach you
    when they say so. Nothing else about the board in that turn.
 
-A session resumed on an existing `board.json` starts the server on that file; the topic is already in it.
+A session resumed on an existing `board.json` starts the server on that file; the topic is already in it. When
+the server answers that a process already serves that file, the board is running on another port: find that port and use it.
 
 ## The API in one paragraph
 

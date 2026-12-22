@@ -1,4 +1,4 @@
-import { type Action, type ActionResult, type Author, type Board, type ChangesSince, type UndoResult, emptyBoard } from '../../shared/board.ts';
+import { type Action, type ActionResult, type Author, type Board, type ChangesSince, type ServedChanges, type UndoResult, emptyBoard } from '../../shared/board.ts';
 import { BoardIngestion } from '../adapters/board-file/BoardIngestion.ts';
 import { writeBoardFile } from '../adapters/board-file/WriteBoardFile.ts';
 import { decidingUndoStepFor, decidingWentOnSince, undoDecidingStep } from '../decide/DecidingUndo.ts';
@@ -21,18 +21,26 @@ interface Typing {
 
 /** The one board of this server: every change goes through it, into the file and on to the listeners. */
 export class BoardStore {
-  private board:  Board;
+  private board:                   Board;
   private readonly undoHistory = new UndoHistory();
   private readonly listeners = new Set<(board: Board) => void>();
-  private typing: Typing | null = null;
+  private typing:                  Typing | null = null;
   private readonly sketchSources = new SketchSourceHistory();
+  private readonly fileWasMissing: boolean;
+  /** Which board this store opened, and the revision it had then. */
+  readonly opened:                 ServedChanges['opened'];
 
   constructor(private readonly filePath: string, initialTopic: string) {
     const storedBoard = new BoardIngestion(filePath).read();
     this.board = storedBoard ?? emptyBoard(initialTopic);
+    this.fileWasMissing = storedBoard === null;
+    this.opened = { boardFile: filePath, revision: this.board.revision };
     this.sketchSources.remember(this.board.sketches, this.board.revision);
+  }
 
-    if (!storedBoard) writeBoardFile(filePath, this.board);
+  /** Apart from opening the board, so a server that cannot start leaves no file of a new board behind. */
+  createMissingFile(): void {
+    if (this.fileWasMissing) writeBoardFile(this.filePath, this.board);
   }
 
   current(): Board {
@@ -85,12 +93,14 @@ export class BoardStore {
       });
     }
 
+    this.tellListeners();
+
     return { revision: this.board.revision, summaries: everySummary };
   }
 
   /** Restores what the owner's last action touched to how it was before that action; in a sketch, later changes stay. */
   undo(): UndoResult {
-    const step = this.undoHistory.takeLast();
+    const step = this.undoHistory.last();
 
     if (!step) throw new BoardActionError('Nothing to undo');
     const transaction = new BoardTransaction(this.board, 'owner');
@@ -110,6 +120,8 @@ export class BoardStore {
     ];
 
     this.commit(transaction, summaries);
+    this.undoHistory.removeLast();
+    this.tellListeners();
 
     return { revision: this.board.revision, summaries, undone, keptIn };
   }
@@ -126,13 +138,17 @@ export class BoardStore {
     if (actor === 'owner' && sketch) this.undoHistory.extendLast(sketch);
   }
 
+  /** Writes first: when that fails, nothing in memory has changed yet. */
   private commit(transaction: BoardTransaction, summaries: string[]): void {
     const board = transaction.commit(summaries);
+    writeBoardFile(this.filePath, board);
     this.sketchSources.remember(board.sketches, board.revision);
     this.board = board;
-    writeBoardFile(this.filePath, board);
+  }
 
-    for (const listener of this.listeners) listener(board);
+  /** Comes after the undo history is up to date, since a listener asks whether there is something to undo. */
+  private tellListeners(): void {
+    for (const listener of this.listeners) listener(this.board);
   }
 }
 

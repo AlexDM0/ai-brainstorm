@@ -1,6 +1,7 @@
 node_modules/
 board.json
 board.json.tmp
+board.json.lock
 .claude/.evidence/
 user-preferences.json
 user-preferences.json.tmp

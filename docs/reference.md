@@ -9,8 +9,14 @@ brainstorm serve sessions/my-topic.json --port 4400 --topic "Which statistics sh
 ```
 
 The board opens on <http://localhost:4400>. The state lives in one file, `board.json` in the current folder unless
-another path is given. `--port` defaults to 4400. `--topic` is used only when the file does not exist yet.
-`brainstorm help` lists the commands and names this folder.
+another path is given; a missing folder is created. `--port` defaults to 4400. `--topic` is used only when the file does
+not exist yet. An option also takes its value after an equals sign: `--port=4500`. `brainstorm help` lists the commands
+and names this folder.
+
+One server at a time serves a board file. A second one on the same file refuses to start and names the process that has it.
+The running server keeps `board.json.lock` beside the file and removes it when it stops; one that a killed server left
+behind blocks nothing. A server that cannot start, for this reason or because the port is in use or the file cannot be
+written, says why and ends with exit code 1.
 
 A board from an earlier version opens as it is, and gets today's format with its next change. When the file cannot be used,
 the server stops, names the file and the field, and leaves the file as it was.
@@ -29,7 +35,7 @@ Every change is a `POST /api/actions` with one action, a list, or `{ "actions": 
 not at all. Ideas, and clusters, are named by id or by their exact label (case is ignored). Requests from `curl` count
 as Claude's; the page sends `"actor": "owner"`. The answer carries the new `revision` and a one-line summary per action;
 an error answers 400 with `{ "error": "..." }`, also when a field holds a value of the wrong type (a number for a text, a
-text for a list).
+text for a list). When the board file cannot be written the answer is 500 with the reason, and the change is not on the board.
 
 The server listens on this machine only. Every API route answers 403 to a request for another host name than `localhost`,
 `127.0.0.1` or `[::1]` with the board's port, and to one from a page of another origin. A `POST` without
@@ -48,6 +54,9 @@ What changed since revision 12, with a sentence per change and the changed items
 ```bash
 curl -s 'localhost:4400/api/changes?since=12'
 ```
+
+`since` must be a whole number; anything else answers 400. `opened` in the answer names the board file and the revision it
+had when the server started.
 
 The whole board: `curl -s localhost:4400/api/board`.
 
@@ -204,7 +213,8 @@ read.
 The board's history marks each entry as a `change` (an edit) or a `request` (the owner pressing a button that asks
 Claude to act: modelling the data, something said about a sketch, "Draft the decisions", an answer to a decision, Go to
 Plan, a comment on the plan, or research). `brainstorm watch [port]` polls the board every two seconds
-and prints one line per request, and nothing for edits. Run under Claude Code's `Monitor` tool, it wakes Claude only
+and prints one line per request, and nothing for edits or for requests from before it started. It may start before the
+server, and goes on after the server restarts. Run under Claude Code's `Monitor` tool, it wakes Claude only
 when asked.
 
 ## Checks

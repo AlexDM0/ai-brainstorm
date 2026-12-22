@@ -3,7 +3,9 @@ import type { BoardFileRefusal } from '../@types/BoardFileTypes.ts';
 
 const NOTHING_CHANGED = 'The file was not changed; repair it, or start with another file.';
 
-function problemSentence(filePath: string, refusal: BoardFileRefusal): string {
+type ContentRefusal = Exclude<BoardFileRefusal, { reason: 'unwritable' | 'inUse' }>;
+
+function problemSentence(filePath: string, refusal: ContentRefusal): string {
   switch (refusal.reason) {
     case 'unreadable': return `The board file ${filePath} cannot be read (${refusal.detail}).`;
 
@@ -16,8 +18,14 @@ function problemSentence(filePath: string, refusal: BoardFileRefusal): string {
 }
 
 function refusalSentence(filePath: string, refusal: BoardFileRefusal): string {
-  return `${problemSentence(filePath, refusal)} ${NOTHING_CHANGED}`;
+  switch (refusal.reason) {
+    case 'unwritable': return `The board file ${filePath} cannot be written, so nothing was changed (${refusal.detail}).`;
+
+    case 'inUse': return `The board file ${filePath} is already served by ${refusal.processId === null ? 'another process' : `process ${refusal.processId}`}; use that board, or stop it first.`;
+
+    default: return `${problemSentence(filePath, refusal)} ${NOTHING_CHANGED}`;
+  }
 }
 
-/** Words why a board file is refused, for the one who starts the server. */
+/** Words why a board file is refused, for the one who starts the server or changes the board. */
 export const BoardFileWordingUtil = { refusalSentence } as const;

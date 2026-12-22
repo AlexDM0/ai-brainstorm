@@ -384,6 +384,11 @@ export interface ChangesSince {
   removals:  Removal[];
 }
 
+/** The changes as the API sends them. A watcher tells by `opened` what was on the board before the server started. */
+export interface ServedChanges extends ChangesSince {
+  opened: { boardFile: string; revision: number };
+}
+
 export function emptyBoard(topic: string): Board {
   return normalizeBoard({ revision: 0, topic });
 }

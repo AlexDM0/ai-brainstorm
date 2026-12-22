@@ -28,3 +28,12 @@ test('an unknown theme is not taken over, neither from a request nor from the fi
   writeFileSync(filePath, '{"theme":"pink"}');
   expect(readPreferences(filePath)).toEqual({ theme: 'system' });
 });
+
+test('a file that cannot be used counts as no choice, and the next save repairs it', () => {
+  for (const text of ['', '{"theme":"da', 'null', '[]', '5']) {
+    writeFileSync(filePath, text);
+    expect(readPreferences(filePath)).toEqual({ theme: 'system' });
+    expect(writePreferences(filePath, { theme: 'dark' })).toEqual({ theme: 'dark' });
+    expect(readPreferences(filePath)).toEqual({ theme: 'dark' });
+  }
+});

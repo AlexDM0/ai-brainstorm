@@ -1,9 +1,11 @@
 import boardPage from '../page/index.html';
-import type { Board } from '../shared/board.ts';
+import type { Board, ServedChanges } from '../shared/board.ts';
 import { readPreferences, writePreferences } from './adapters/PreferencesFile.ts';
+import { BoardFileError } from './adapters/board-file/BoardFileError.ts';
 import { readActionRequest } from './adapters/requests/ActionRequest.ts';
 import { readPreferencesRequest } from './adapters/requests/PreferencesRequest.ts';
 import { type RequestRefusal, requestRefusalFor } from './adapters/requests/RequestGuard.ts';
+import { readSince } from './adapters/requests/SinceRequest.ts';
 import type { BoardStore } from './store/BoardStore.ts';
 import { BoardActionError } from './transaction/BoardActionError.ts';
 
@@ -33,6 +35,8 @@ function errorResponse(cause: unknown): Response {
 
   if (cause instanceof SyntaxError) return Response.json({ error: `Body is not valid JSON: ${cause.message}` }, { status: 400 });
   console.error(cause);
+
+  if (cause instanceof BoardFileError) return Response.json({ error: cause.message }, { status: 500 });
 
   return Response.json({ error: 'Internal error' }, { status: 500 });
 }
@@ -65,6 +69,16 @@ export function serveBoard({ store, preferencesPath, port, isDevelopment }: Boar
     return { ...board, canUndo: store.canUndo() };
   }
 
+  function changesResponse(since: string): Response {
+    try {
+      const changes: ServedChanges = { ...store.changesSince(readSince(since)), opened: store.opened };
+
+      return Response.json(changes);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+
   function liveBoardStream(): Response {
     const encoder = new TextEncoder();
     let unsubscribe = () => {};
@@ -93,11 +107,11 @@ export function serveBoard({ store, preferencesPath, port, isDevelopment }: Boar
       GET: (request) => {
         const since = new URL(request.url).searchParams.get('since');
 
-        return Response.json(since === null ? boardResponse(store.current()) : store.changesSince(Number(since)));
+        return since === null ? Response.json(boardResponse(store.current())) : changesResponse(since);
       },
     },
     '/api/changes': {
-      GET: (request) => Response.json(store.changesSince(Number(new URL(request.url).searchParams.get('since') ?? 0))),
+      GET: (request) => changesResponse(new URL(request.url).searchParams.get('since') ?? '0'),
     },
     '/api/actions': {
       POST: async (request) => {

@@ -8,6 +8,8 @@ export type BoardFileRefusal =
   | { reason: 'unreadable'; detail: string }
   | { reason: 'notJson'; detail: string }
   | { reason: 'notABoard' }
+  | { reason: 'unwritable'; detail: string }
+  | { reason: 'inUse'; processId: number | null }
   | ({ reason: 'fieldUnusable' } & FieldProblem);
 
 /** A record of which only some fields are sure to be there: an older version did not know the others yet. */

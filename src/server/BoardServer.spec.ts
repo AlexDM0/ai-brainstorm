@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveBoard } from './BoardServer.ts';
 import { ScratchBoard } from './testing/ScratchBoard.ts';
@@ -86,6 +86,35 @@ describe('by localhost and by 127.0.0.1', () => {
       expect((await events?.read())?.value).toContain('"label":"Reuse rate"');
       await events?.cancel();
     });
+  }
+});
+
+test('the changes come with the board file and the revision it was opened at', async () => {
+  const response = await fetch(`${addressOf('localhost')}/api/changes?since=0`);
+
+  expect(await response.json()).toMatchObject({ revision: 1, history: [{}], opened: { boardFile: scratch.file, revision: 0 } });
+});
+
+test('a revision that is no number is refused', async () => {
+  for (const path of ['/api/changes?since=abc', '/api/board?since=abc']) {
+    const response = await fetch(`${addressOf('localhost')}${path}`);
+
+    expect({ path, status: response.status, answer: await response.json() }).toEqual({ path, status: 400, answer: { error: '"since" must be a whole number from 0' } });
+  }
+});
+
+test('a change that cannot be written fails with the reason', async () => {
+  mkdirSync(`${scratch.file}.tmp`);
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+  try {
+    const response = await fetch(`${addressOf('localhost')}/api/actions`, { method: 'POST', headers: JSON_HEADERS, body: '{"type":"addIdea","label":"Lost"}' });
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toContain('cannot be written');
+    expect(scratch.board.revision).toBe(1);
+  } finally {
+    logged.mockRestore();
   }
 });
 
