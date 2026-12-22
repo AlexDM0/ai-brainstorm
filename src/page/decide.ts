@@ -100,7 +100,7 @@ function buildDeciding(context: PhaseContext): HTMLElement {
   const main = layout.querySelector('.decision-main')!;
   const stillOpen = board.decisions.filter((decision) => !handledStates.has(decision.state) && decision.state !== 'parked');
 
-  if (stillOpen.length === 0 && board.decisions.length > 0) main.append(buildAllHandled(context));
+  if (stillOpen.length === 0) main.append(buildAllHandled(context));
   const decision = focusedDecision(board);
 
   if (decision) main.append(decision.id === 'A' ? buildAssumptionsCard(context, decision) : buildDecisionCard(context, decision));
