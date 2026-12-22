@@ -14,7 +14,7 @@ export interface UndoStep {
   /** Claude changes a sketch while User works in it, so a sketch is undone line by line and not from its images. */
   sketches:     SketchUndoStep;
   deciding:     DecidingUndoStep | null;
-  /** What Claude removed after the action. */
+  /** What Claude removed after the action, and what User removed and no undo brought back. */
   removedSince: Set<EntityKey>;
 }
 
@@ -41,7 +41,7 @@ export class UndoHistory {
     step.revision = revision;
   }
 
-  /** For what Claude removes. What User removes since is back by the time that an earlier step is the last one. */
+  /** For what Claude removes, and for what the undo of a removal could not bring back: the rest is back by the time that an earlier step is the last one. */
   rememberRemoved(keys: EntityKey[]): void {
     for (const step of this.steps) for (const key of keys) step.removedSince.add(key);
   }

@@ -130,6 +130,8 @@ export class BoardStore {
 
     this.commit(transaction, summaries);
     this.undoHistory.removeLast();
+    // What stays away is not what an earlier step knew, also when Claude made one with the same id.
+    this.undoHistory.rememberRemoved([...step.images].flatMap(([key, { before, after }]) => (before && !after && !transaction.beforeImages.has(key) ? [key] : [])));
     this.tellListeners();
 
     return { revision: this.board.revision, summaries, undone, keptIn: stays.map(({ name }) => name) };
