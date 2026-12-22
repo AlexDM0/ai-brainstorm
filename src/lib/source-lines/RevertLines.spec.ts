@@ -166,6 +166,18 @@ describe('revertLines', () => {
       expect(revertAfterEdit(sourceOf(RUN, STAGE), sourceOf(attempt, STAGE), sourceOf(LESSON, attempt, STAGE))).toBe(sourceOf(LESSON, RUN, STAGE));
     });
 
+    test('gives the old name back below the blank line of a model that was deleted above it', () => {
+      const [before, after] = [sourceOf(LESSON, 'type Goal = string', RUN_WITHOUT_MINUTES), sourceOf('type Aim = string', RUN)];
+
+      expect(revertAfterEdit(before, after, after)).toBe(before);
+    });
+
+    test('gives the old first line back under its comment', () => {
+      const [before, after] = [sourceOf(LESSON, `// the aim\n${STAGE}`, RUN), sourceOf(LESSON, 'type Stage = string', RUN)];
+
+      expect(revertAfterEdit(before, after, after)).toBe(before);
+    });
+
     test('leaves the old name and field out when the model was deleted since', () => {
       const { added, removed } = changedLines(sourceOf(RUN, STAGE), sourceOf(attempt, STAGE));
 

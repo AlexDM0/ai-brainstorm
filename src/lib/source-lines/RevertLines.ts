@@ -147,7 +147,7 @@ function putBackLines(lines: SourceLine[], removed: ChangedLine[], knownPlaces: 
     const knownPlace = knownPlaces.get(index);
     let place: number | null;
 
-    if (knownPlace !== undefined) place = knownPlace === END ? lines.length : knownPlace && lines.indexOf(knownPlace);
+    if (knownPlace !== undefined) place = knownPlace === END ? lines.length : knownPlace && placeAbove(lines, knownPlace, previousInRun === null && line.before.at(-1)?.trim() === '');
     else if (previousInRun !== null) place = previousInRun + 1;
     else place = placeOfRemovedLine(lines, line, previous, modelNames) ?? (model ? placeAtEnd(lines) : null);
 
@@ -188,6 +188,13 @@ function wholeModelsIn(changed: ChangedLine[]): ChangedModel[] {
       return { ...model, start: runStart + model.start, end: runStart + model.end, surroundings: { start: runStart + start, end: runStart + end } };
     });
   });
+}
+
+/** Right above `below`, but under it when that is the blank line that the line to put back stood under. */
+function placeAbove(lines: SourceLine[], below: SourceLine, stoodUnderBlankLine: boolean): number {
+  const place = lines.indexOf(below);
+
+  return stoodUnderBlankLine && !below.text.trim() && lines[place - 1]?.text.trim() ? place + 1 : place;
 }
 
 /** Above the model that the place is in, if any. */
