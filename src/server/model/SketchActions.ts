@@ -1,6 +1,7 @@
 import { sketchCodeName } from '../../lib/model-language/ModelLanguageInterface.ts';
-import { changedLines, mergeSources, revertLines, withLineFeeds } from '../../lib/source-lines/SourceLinesInterface.ts';
+import { changedLines, revertLines, withLineFeeds } from '../../lib/source-lines/SourceLinesInterface.ts';
 import type { Action, Board, Sketch, SketchChange } from '../../shared/board.ts';
+import { mergeTypedSource, mergeUnlessClash, sourceOnPage } from '../../shared/MergeTypedSource.ts';
 import type { KnownSource, SketchAction, SketchActionType, SketchEvent, SketchTransaction } from './@types/SketchActionTypes.ts';
 import { changeCodeName } from './ChangeCodeName.ts';
 import { SketchRefusedError } from './SketchRefusedError.ts';
@@ -263,7 +264,7 @@ function staleRevision(sketch: Sketch, basedOn: number): SketchRefusedError {
 
 /** User may type without a pause, so a proposal on an older source is merged unless both sides changed the same lines. */
 function mergedProposal(transaction: SketchTransaction, sketch: Sketch, givenSource: string, basedOn: number): string {
-  const merged = mergedSource(transaction, sketch, givenSource, sourceReadAt(transaction, sketch, basedOn));
+  const merged = mergedSource(transaction, sketch, givenSource, sourceReadAt(transaction, sketch, basedOn), mergeUnlessClash);
 
   if (merged === null) throw staleRevision(sketch, basedOn);
 
@@ -273,7 +274,8 @@ function mergedProposal(transaction: SketchTransaction, sketch: Sketch, givenSou
 /** A closing page cannot tell which of its earlier edits landed, nor merge what it did not hear of. */
 function mergedEdit(transaction: SketchTransaction, sketch: Sketch, givenSource: string, basedOn: number, follows: string[] | undefined): string {
   if (!follows) throw staleRevision(sketch, basedOn);
-  const merged = mergedSource(transaction, sketch, givenSource, sourceGrownFrom(transaction, sketch, follows, basedOn, transaction.board.revision));
+  const known = sourceGrownFrom(transaction, sketch, follows, basedOn, transaction.board.revision);
+  const merged = mergedSource(transaction, sketch, givenSource, known, mergeTypedSource);
 
   if (merged === null) throw staleRevision(sketch, basedOn);
 
@@ -307,7 +309,7 @@ function editSeenAt(transaction: SketchTransaction, sketch: Sketch, editId: stri
   const codeNamesSeen = transaction.codeNamesAt(revision);
   const followed = (source: string) => SketchContentUtil.sourceWithCodeNames(source, sketch.id, codeNamesThen, codeNamesSeen);
 
-  return { source: mergeSources(followed(base.source), read.source, followed(edit.source)), revision };
+  return { source: sourceOnPage(followed(base.source), read.source, followed(edit.source)), revision };
 }
 
 function sourceReadAt(transaction: SketchTransaction, sketch: Sketch, revision: number): KnownSource | null {
@@ -317,7 +319,7 @@ function sourceReadAt(transaction: SketchTransaction, sketch: Sketch, revision: 
 }
 
 /** The sketch with what changed from `known` to the given source; null when that cannot be told without losing either side. */
-function mergedSource(transaction: SketchTransaction, sketch: Sketch, givenSource: string, known: KnownSource | null): string | null {
+function mergedSource(transaction: SketchTransaction, sketch: Sketch, givenSource: string, known: KnownSource | null, merge: typeof mergeUnlessClash): string | null {
   if (known === null) return null;
 
   for (const codeName of transaction.sharedCodeNamesAt(sketch.id, known.revision)) {
@@ -328,11 +330,8 @@ function mergedSource(transaction: SketchTransaction, sketch: Sketch, givenSourc
   const codeNamesNow = SketchContentUtil.codeNamesOf(transaction.board.sketches);
 
   const followed = (source: string) => SketchContentUtil.sourceWithCodeNames(source, sketch.id, codeNamesThen, codeNamesNow);
-  const base = followed(known.source);
-  const given = followed(givenSource);
-  const merged = mergeSources(base, sketch.source, given);
 
-  return holdsTheSameLines(merged, mergeSources(base, given, sketch.source)) ? merged : null;
+  return merge(followed(known.source), sketch.source, followed(givenSource));
 }
 
 /**
@@ -345,11 +344,6 @@ function followedSource(transaction: SketchTransaction, sketch: Sketch, source: 
   const namesGivenUp = new Map([...transaction.codeNamesAt(basedOn)].filter(([, codeName]) => !namesInUse.has(codeName)));
 
   return SketchContentUtil.sourceWithCodeNames(source, sketch.id, namesGivenUp, codeNamesNow);
-}
-
-/** Where the two sides clash, the merge depends on which one wins; where they only insert at one spot, just the order does. */
-function holdsTheSameLines(first: string, second: string): boolean {
-  return first.split('\n').sort().join('\n') === second.split('\n').sort().join('\n');
 }
 
 /** Requests are JSON from outside, so a field typed as text can hold anything. */

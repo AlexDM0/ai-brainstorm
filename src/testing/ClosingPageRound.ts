@@ -7,8 +7,7 @@ import type { Action, ActionResult, Board, Sketch } from '../shared/board.ts';
 const STEPS_PER_ROUND = 30;
 const SETTLING_TURNS = 20;
 const PROMISE_TURNS_PER_STEP = 12;
-const CLASH_REFUSAL = 'newer than basedOn';
-const FIRST_SOURCES =['', 'type Start = 1', 'type Start = 1\ntype Middle = 1\ntype End = 1'];
+const FIRST_SOURCES = ['', 'type Start = 1', 'type Start = 1\ntype Middle = 1\ntype End = 1'];
 
 export interface RoundOptions {
   closings:  number;
@@ -39,7 +38,6 @@ export class ClosingPageRound {
   private pageIsOpen = true;
   private closingsLeft:    number;
   private lineCount = 0;
-  private lastClosingClashed = false;
 
   constructor(private readonly randomBelow: RandomBelow, private readonly options: RoundOptions) {
     this.closingsLeft = options.closings;
@@ -233,8 +231,6 @@ export class ClosingPageRound {
   private close(): void {
     this.trail.push('page closes');
     this.closingsLeft -= 1;
-    const closingsLeft = this.closingsLeft;
-    this.lastClosingClashed = false;
     this.pageIsOpen = false;
     this.boards = [];
     const isCutOff = this.randomBelow(3) > 0;
@@ -247,14 +243,7 @@ export class ClosingPageRound {
 
     for (const edit of this.drafts.unsentEdits()) {
       this.trail.push(`page sends ${JSON.stringify(edit)}`);
-      this.requests.push({
-        arrive: () => {
-          const answer = this.serverAnswer([edit]);
-
-          if (closingsLeft === this.closingsLeft) this.lastClosingClashed = answer instanceof Error && answer.message.includes(CLASH_REFUSAL);
-        },
-        breakConnection: () => {},
-      });
+      this.requests.push({ arrive: () => void this.serverAnswer([edit]), breakConnection: () => {} });
     }
   }
 
@@ -269,10 +258,8 @@ export class ClosingPageRound {
     const lines = linesOf(source);
     const names = lines.map(nameOf);
     const repeated = names.filter((name, index) => names.indexOf(name) !== index).map((name) => `${name} is there more than once`);
-    // Where User and Claude changed the same lines the last edit is refused by contract, and a page that is gone cannot merge it.
-    const lastWordsAreRefused = !this.pageIsOpen && this.lastClosingClashed;
-    const lost = lastWordsAreRefused ? [] : [...this.expectedLines.values()].flatMap((line) => (lines.includes(line) ? [] : [`"${line}" is lost`]));
-    const cameBack = lastWordsAreRefused ? [] : names.filter((name) => this.deletedNames.has(name)).map((name) => `${name} came back`);
+    const lost = [...this.expectedLines.values()].flatMap((line) => (lines.includes(line) ? [] : [`"${line}" is lost`]));
+    const cameBack = names.filter((name) => this.deletedNames.has(name)).map((name) => `${name} came back`);
     const differs = this.pageIsOpen && this.text !== source ? ['the page and the server differ'] : [];
 
     return [...repeated, ...lost, ...cameBack, ...differs];

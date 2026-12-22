@@ -172,6 +172,23 @@ describe('a closing edit', () => {
     expect(sketch().source.split('\n').filter((line) => line.startsWith('type ')).sort()).toEqual(['type Mood = string', 'type User1 = 1', 'type User2 = 1']);
   });
 
+  test('keeps what Claude added between lines that User deleted', () => {
+    const lines = `${SOURCE}\ntype User1 = 1\ntype User2 = 1`;
+    scratch.owner(edit(lines, 'first'));
+    propose(`${SOURCE}\ntype User1 = 1\ntype Claude3 = 1\ntype User2 = 1`);
+    scratch.owner(edit(`${SOURCE}\ntype User4 = 1`, 'closing', ['first']));
+
+    expect(sketch().source).toBe(`${SOURCE}\ntype User4 = 1\ntype Claude3 = 1`);
+  });
+
+  test('is refused when Claude added a field to the model that User deleted', () => {
+    const proposed = SOURCE.replace('  text: string', '  text: string\n  due: Date');
+    propose(proposed);
+
+    expect(() => scratch.owner(edit('interface Lesson {\n  title: string\n}', 'closing', []))).toThrow('read it again');
+    expect(sketch().source).toBe(proposed);
+  });
+
   test('is refused after a restart, when nobody knows any more what the followed edit held', () => {
     scratch.owner(edit(TYPED, 'first'));
     scratch.reopen();
