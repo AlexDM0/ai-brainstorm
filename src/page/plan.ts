@@ -75,7 +75,7 @@ export function strayCommentsMarkup(comments: PlanComment[]): string {
   return `<section class="stray-comments" aria-label="Comments on text that is no longer in the plan">${comments.map(({ excerpt, text }) => `<p class="plan-comment" role="status"><span class="spinner small" aria-hidden="true"></span><span><span class="muted">On “${escapeHtml(excerpt)}”:</span> ${escapeHtml(text)}</span></p>`).join('')}</section>`;
 }
 
-const commentableBlocks ='h1, h2, h3, p, li, tr';
+const commentableBlocks = 'h1, h2, h3, p, li, tr';
 
 /**
  * Lets the owner pin a comment to one block of the plan. Open comments show under their block with a spinner; each one

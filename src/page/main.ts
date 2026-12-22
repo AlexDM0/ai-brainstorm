@@ -101,7 +101,7 @@ function renderPhase(shown: LiveBoard): void {
 }
 
 function renderDecideOrPlan(shown: LiveBoard): void {
-  const context: PhaseContext = { board: shown, act, ...outlivesRender,showResearch, rerender: () => board && renderDecideOrPlan(board) };
+  const context: PhaseContext = { board: shown, act, ...outlivesRender, showResearch, rerender: () => board && renderDecideOrPlan(board) };
 
   if (shown.phase === 'decide') renderDecide(decideView, context);
 
