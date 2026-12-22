@@ -6,7 +6,7 @@ import { createSeededRandom } from './testing/SeededRandom.ts';
 /**
  * Each line stays in the model it belongs to, in a merge and in an undo. Models from few names and fields are the hard case.
  * Two edits are left out, since their text is that of a new name: a side that adds and deletes models, and an undo after the
- * first model was deleted.
+ * first model was deleted. An undo in any other deleted model can look like a new name too, about once in 60,000 rounds.
  */
 
 const RANDOM_ROUNDS = 20_000;
@@ -37,13 +37,14 @@ describe('models that look alike', () => {
   test('an undo after later edits puts no line in another model and takes none out of one', () => {
     const random = createSeededRandom(20261227);
 
-    for (let round = 0; round < RANDOM_ROUNDS; round++) {
+    for (let round = 0; round < RANDOM_ROUNDS;) {
       const before = randomModels(random);
       const after = editedModels(random, before);
       const current = editedModels(random, after);
       const [firstName = ''] = after.keys();
 
       if (!current.has(firstName)) continue;
+      round++;
       const [beforeSource, afterSource, currentSource] = [before, after, current].map(sourceOfModels);
       const { added, removed } = changedLines(beforeSource ?? '', afterSource ?? '');
       const undone = revertLines(currentSource ?? '', added, removed);
