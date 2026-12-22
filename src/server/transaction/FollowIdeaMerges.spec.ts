@@ -79,6 +79,29 @@ test('a decision that comes back names the kept idea, and the merged one after t
   expect(scratch.decision('D1').sourceIdeaIds).toEqual(['keep', 'other']);
 });
 
+test('an undo gives a decision the names it had, also when the action named the merged idea in it first', () => {
+  scratch.claude({ type: 'updateDecision', decision: 'D1', sources: ['Keep'] });
+  scratch.owner({ type: 'updateDecision', decision: 'D1', sources: ['Absorb', 'Other'] }, { type: 'merge', keep: 'Keep', absorb: 'Absorb' });
+  expect(scratch.decision('D1').sourceIdeaIds).toEqual(['keep', 'other']);
+  scratch.store.undo();
+  expect(scratch.decision('D1').sourceIdeaIds).toEqual(['keep']);
+
+  scratch.claude({ type: 'updateDecision', decision: 'D1', sources: ['Absorb', 'Keep'] });
+  scratch.owner({ type: 'updateDecision', decision: 'D1', sources: ['Absorb'] }, { type: 'merge', keep: 'Keep', absorb: 'Absorb' });
+  scratch.store.undo();
+  expect(scratch.decision('D1').sourceIdeaIds).toEqual(['absorb', 'keep']);
+});
+
+test('two merges are undone one by one, also in a decision that changed along with the second', () => {
+  scratch.owner({ type: 'merge', keep: 'Keep', absorb: 'Absorb' });
+  scratch.owner({ type: 'updateDecision', decision: 'D1', title: 'Format' }, { type: 'merge', keep: 'Other', absorb: 'Keep' });
+
+  scratch.store.undo();
+  expect(names()).toEqual(NAMES_AFTER_THE_MERGE);
+  scratch.store.undo();
+  expect(names()).toEqual(NAMES_AT_THE_START);
+});
+
 test('a merge the other way round after an undo ends at the idea that is there', () => {
   scratch.owner({ type: 'merge', keep: 'Keep', absorb: 'Absorb' });
   scratch.store.undo();

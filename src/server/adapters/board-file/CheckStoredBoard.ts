@@ -33,6 +33,7 @@ const decision = objectWith({
   id:                text,
   title:             text,
   sourceIdeaIds:     optionalTexts,
+  namesBeforeMerges: optionalTexts,
   whyItMatters:      optionalText,
   buildsOn:          optionalText,
   facts:             optional(listOf(objectWith({ text, verified: optionalFlag }))),
@@ -72,17 +73,18 @@ const plan = objectWith({
 });
 
 const research = objectWith({
-  id:          text,
-  question:    text,
-  title:       optionalText,
-  state:       optional(oneOf(['running', 'done'])),
-  askedBy:     optional(oneOf(['owner', 'claude'])),
-  summary:     optionalText,
-  body:        optionalText,
-  sources:     optional(listOf(objectWith({ title: text, url: text }))),
-  ideaIds:     optionalTexts,
-  decisionIds: optionalTexts,
-  review:      optional(review),
+  id:                text,
+  question:          text,
+  title:             optionalText,
+  state:             optional(oneOf(['running', 'done'])),
+  askedBy:           optional(oneOf(['owner', 'claude'])),
+  summary:           optionalText,
+  body:              optionalText,
+  sources:           optional(listOf(objectWith({ title: text, url: text }))),
+  ideaIds:           optionalTexts,
+  namesBeforeMerges: optionalTexts,
+  decisionIds:       optionalTexts,
+  review:            optional(review),
   revision,
 });
 
@@ -119,6 +121,4 @@ export const checkStoredBoard = objectWith({
   history:               absentOr(listOf(historyEntry)),
   removals:              absentOr(listOf(removal)),
   forgottenIds:          absentOr(listOf(text)),
-  mergedIdeas:           absentOr(listOf(objectWith({ id: text, keptId: text }))),
-  namesBeforeMerges:     absentOr(listOf(objectWith({ id: text, ideaIds: listOf(text) }))),
-});
+  mergedIdeas:           absentOr(listOf(objectWith({ id: text, keptId: text }))),});

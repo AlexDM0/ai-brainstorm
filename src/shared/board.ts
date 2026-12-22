@@ -145,7 +145,13 @@ export interface DecisionAnswer {
   text:      string | null;
 }
 
-export interface Decision {
+/** What research and a decision share, since both name ideas by id. */
+export interface NamesIdeas {
+  /** The ideas it named before merges changed that, so an undo of a merge can give them back. */
+  namesBeforeMerges?: string[];
+}
+
+export interface Decision extends NamesIdeas {
   /** `D1`, `D2`, … in the order raised, never reused; the working assumptions are `A`. */
   id:                string;
   title:             string;
@@ -155,7 +161,7 @@ export interface Decision {
   whyItMatters:      string;
   buildsOn:          string;
   dependsOn:         string[];
-  facts:             CheckedFact[];
+  facts:            CheckedFact[];
   options:           DecisionOption[];
   position:          string;
   positionOptionKey: string | null;
@@ -192,7 +198,7 @@ export interface ResearchSource {
 }
 
 /** A question Claude sent a background agent to research, and what came back. */
-export interface Research {
+export interface Research extends NamesIdeas {
   /** `R1`, `R2`, … in the order asked, never reused. */
   id:          string;
   question:    string;
@@ -253,13 +259,6 @@ export interface MergedIdea {
   keptId: string;
 }
 
-/** The ideas that research or a decision named before merges changed that, so an undo of a merge can give them back. */
-export interface NamesBeforeMerges {
-  /** Of the research or the decision. */
-  id:      string;
-  ideaIds: string[];
-}
-
 export interface Board {
   revision:              number;
   topic:                 string;
@@ -293,7 +292,6 @@ export interface Board {
   /** Ids of ideas and clusters whose removal is too long ago for `removals`, so they are never given out again. */
   forgottenIds?:         string[];
   mergedIdeas?:          MergedIdea[];
-  namesBeforeMerges?:    NamesBeforeMerges[];
 }
 
 /** The parts of a decision Claude writes; every field is optional when updating. */
