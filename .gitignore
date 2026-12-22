@@ -4,3 +4,6 @@ board.json.tmp
 .claude/.evidence/
 user-preferences.json
 user-preferences.json.tmp
+.agent-progress/
+.claude/skills/agent-po/
+.claude/skills/agent-progress-orchestrate/
