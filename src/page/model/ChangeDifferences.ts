@@ -1,6 +1,7 @@
 import type { Model, ParsedSketch, SourceRange } from '../../lib/model-language/ModelLanguageInterface.ts';
 import type { SketchChange } from '../../shared/board.ts';
-import { type ChangedFragment, changedFragment } from './ChangedFragment.ts';
+import type { ChangedFragment } from './ChangedFragment.ts';
+import { changedSides } from './ChangedSides.ts';
 import { fragmentText } from './FragmentText.ts';
 
 /** One field, or one whole model, that a change added or removed. */
@@ -33,8 +34,7 @@ export function changeDifferences(change: SketchChange, source: string, parsed: 
     return parsed.models.find((model) => line >= model.line && line <= model.endLine)?.name ?? null;
   };
 
-  const removedFragment = changedFragment(change.removed);
-  const addedFragment = changedFragment(change.added);
+  const { removed: removedFragment, added: addedFragment } = changedSides(change, source, parsed);
   const removed = differencesIn('removed', removedFragment, declaredNamesIn(addedFragment), modelNameBeside);
   const added = differencesIn('added', addedFragment, declaredNamesIn(removedFragment), modelNameBeside);
 

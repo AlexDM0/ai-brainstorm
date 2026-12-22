@@ -58,6 +58,21 @@ describe('changeDifferences', () => {
     expect(differencesOf(run([]), run(['source: {', '  kind: string', '}[]']))).toEqual(['added Run.source: { … }[]', 'added Run.source.kind: string']);
   });
 
+  test('tells the fields whose line stays while the object around them is replaced', () => {
+    expect(differencesOf(run(['source: {', '  kind: string', '  name: string', '}']), run(['origin: {', '  name: string', '  link: string', '}']))).toEqual([
+      'removed Run.source: { … }', 'removed Run.source.kind: string', 'removed Run.source.name: string',
+      'added Run.origin: { … }', 'added Run.origin.name: string', 'added Run.origin.link: string',
+    ]);
+  });
+
+  test('tells the field that went, not its equal in another object', () => {
+    const before = run(['first: {', '  second: {', '    id: string', '  }', '  name: string', '}', 'third: {', '  fourth: {', '    name: string', '  }', '  name: string', '}']);
+
+    expect(differencesOf(before, run(['first: {', '  second: {', '    id: string', '    name: string', '  }', '  name: string', '}']))).toEqual([
+      'removed Run.third: { … }', 'removed Run.third.fourth: { … }', 'removed Run.third.fourth.name: string', 'removed Run.third.name: string', 'added Run.first.second.name: string',
+    ]);
+  });
+
   test('tells only the fields that differ on a line with more', () => {
     expect(differencesOf('interface Run { id: string }', 'interface Run { id: string; minutes: number }')).toEqual(['added Run.minutes: number']);
     expect(differencesOf('interface Run { id: string } interface Stage { a: Run }', 'interface Run {} interface Stage { a: Run; b: string }')).toEqual(['removed Run.id: string', 'added Stage.b: string']);
