@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { renderAroundFocus } from './FieldFocus.ts';
 
-/** Every change of the board replaces the fields, and a caret that jumps to the end puts the next words in the wrong place. */
+/** Every change of the board replaces the fields and the buttons. A caret that jumps to the end puts the next words in the wrong place, and a focus that lands on another button lets Enter press that one. */
 
 const pageDocument = globalThis.document;
 
@@ -24,16 +24,38 @@ class FakeField {
   }
 }
 
-let activeElement: FakeField | null;
+class FakeButton {
+  readonly dataset: { focusKey: string };
 
-function moveFocusTo(field: FakeField): void {
-  activeElement = field;
+  constructor(focusKey: string) {
+    this.dataset = { focusKey };
+  }
+
+  focus(): void {
+    moveFocusTo(this);
+  }
 }
 
-function renderFrom(before: FakeField[], after: FakeField[]): void {
+type FakeElement = FakeField | FakeButton;
+
+let activeElement: FakeElement | null;
+
+function moveFocusTo(element: FakeElement): void {
+  activeElement = element;
+}
+
+function renderFrom(before: FakeElement[], after: FakeElement[]): void {
   let shown = before;
-  // The view is asked for its fields only.
-  const container = Object.assign(Object.create(null), { querySelectorAll: () => shown });
+
+  const container = Object.assign(Object.create(null), {
+    querySelectorAll: (selector: string) => {
+      if (selector === '[data-draft-key]') return shown.filter((element) => 'draftKey' in element.dataset);
+
+      if (selector === '[data-focus-key]') return shown.filter((element) => 'focusKey' in element.dataset);
+      throw new Error(`The view is not asked for ${selector}`);
+    },
+  });
+
   renderAroundFocus(container, () => {
     shown = after;
 
@@ -77,6 +99,23 @@ describe('renderAroundFocus', () => {
     const typedIn = new FakeField('other-D1');
     typedIn.focus();
     renderFrom([typedIn], [new FakeField('other-D2')]);
+
+    expect(activeElement).toBeNull();
+  });
+
+  test('keeps the focus on a button or a card, at whatever place it comes back', () => {
+    const button = new FakeButton('option D1 B');
+    const replacement = new FakeButton('option D1 B');
+    button.focus();
+    renderFrom([button], [new FakeField('option D1 B'), new FakeButton('option D1 A'), replacement]);
+
+    expect(activeElement).toBe(replacement);
+  });
+
+  test('gives the focus of a button that is gone to nothing else', () => {
+    const button = new FakeButton('option D1 B');
+    button.focus();
+    renderFrom([button], [new FakeButton('option D2 B'), new FakeField('option D1 B')]);
 
     expect(activeElement).toBeNull();
   });

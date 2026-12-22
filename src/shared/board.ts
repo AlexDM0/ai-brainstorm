@@ -301,6 +301,12 @@ export interface DecisionContent {
 /** An idea, cluster or link is named by its id or, for convenience in hand-written requests, by its exact label. */
 export type Reference = string;
 
+/** The position alone would name another assumption once Claude moves or replaces them. */
+export interface AssumptionReference {
+  index: number;
+  text:  string;
+}
+
 export type Action =
   | { type: 'setTopic'; topic: string }
   | {
@@ -358,8 +364,8 @@ export type Action =
   | { type: 'decide'; decision: string; outcome: string; option?: string | null }
   | { type: 'parkDecision'; decision: string }
   | { type: 'reopenDecision'; decision: string }
-  | { type: 'confirmAssumptions'; indices: number[] }
-  | { type: 'pullOutAssumption'; index: number }
+  | { type: 'confirmAssumptions'; assumptions: AssumptionReference[] }
+  | ({ type: 'pullOutAssumption' } & AssumptionReference)
   | { type: 'setPlan'; markdown: string; updatedNote?: string | null }
   | { type: 'endSession'; choice: string }
   | { type: 'requestResearch'; idea?: Reference; question: string }

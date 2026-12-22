@@ -18,11 +18,15 @@ describe('AssumptionTicks', () => {
   function confirmedAfter(assumptions: Assumption[]): number[] {
     ticks.follow(assumptions);
 
-    return ticks.indicesToConfirm(assumptions);
+    return ticks.assumptionsToConfirm(assumptions).map(({ index }) => index);
   }
 
+  test('names what it confirms by position and text, so that the server can tell when the list changed', () => {
+    expect(ticks.assumptionsToConfirm([assume('Runs weekly'), assume('One user')])).toEqual([{ index: 1, text: 'One user' }]);
+  });
+
   test('starts with everything ticked, and leaves out what User unticked', () => {
-    expect(new AssumptionTicks().indicesToConfirm([assume('One user'), assume('Runs weekly')])).toEqual([0, 1]);
+    expect(new AssumptionTicks().assumptionsToConfirm([assume('One user'), assume('Runs weekly')])).toHaveLength(2);
     expect(confirmedAfter([assume('One user'), assume('Runs weekly'), assume('In English')])).toEqual([0, 2]);
   });
 

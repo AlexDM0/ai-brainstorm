@@ -141,8 +141,8 @@ assumptions are one group, `A`. Comments on the plan are named `C1`, `C2`, … i
 | `decide` | `decision`, `outcome`, `option` | Claude records the point as settled; `outcome` is the one-line reason the plan cites |
 | `confirmCurrent` | `decisions` | Claude checked these after an answer upstream, and they still hold |
 | `reopenDecision` | `decision` | Opens it again, without its answer, its outcome and the fact it waited for; settled points that depend on it are marked to check. The assumptions of `A` are all open to confirm again |
-| `confirmAssumptions` | `indices` | The owner confirms working assumptions by position; one that was pulled out is refused |
-| `pullOutAssumption` | `index` | The owner pulls one out to decide on its own; it is then not confirmed any more |
+| `confirmAssumptions` | `assumptions`: a list of `index` (counted from 0) with `text` | The owner confirms working assumptions; one that was pulled out is refused. Refused as a whole when a text is not at its position any more, because the assumptions changed |
+| `pullOutAssumption` | `index`, `text` | The owner pulls one out to decide on its own; it is then not confirmed any more. Refused in the same way when the assumptions changed |
 | `requestPlan` | | The owner pressed Go to Plan (a request: it wakes Claude) |
 | `setPlanProgress` | `step` (or `null`) | What Claude is doing on the plan, shown with a spinner; `null` when it is done |
 | `commentOnPlan` | `blockIndex`, `excerpt`, `text` | The owner's comment on one part of the plan, counted from 0 (a request: it wakes Claude) |
@@ -213,7 +213,7 @@ another in the row takes its place. The holding lists sit folded in
 the top-right corner; click them or press `Q` to open them. The legend opens from the button beside them. `1` `2` `3`
 switch to Explore, Decide and Plan, or `1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started;
 the number of the page in view does nothing. In Decide, `Tab` types in Other when nothing on the page has the focus; from an
-option, a button or a field it moves on as in any page. `Z` undoes in Model, Decide and Plan too, outside a text field.
+option, a button or a field it moves on as in any page, and these keep the focus when the board changes. `Z` undoes in Model, Decide and Plan too, outside a text field.
 
 `Enter` presses the button that has the focus. When the page asks about a cut and no button has it, `Enter` confirms the cut.
 
@@ -225,7 +225,8 @@ the list starts unticked. "Full research" stays open or closed as it was left. A
 page is closed, and a message says so.
 
 Decisions that Claude adds before deciding starts are listed in Decide, with a button Start deciding (`startDeciding`). While
-Claude drafts the list the button is away. Go to Plan asks for a plan once: while Claude writes it, the button only shows the
+Claude drafts the list the button is away. Once every point was removed, Decide shows that there are no decisions yet, or that
+Claude drafts them. Go to Plan asks for a plan once: while Claude writes it, the button only shows the
 Plan page.
 
 ### The Model step

@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'bun:test';
-import { answerDraftKeys, decisionCardMarkup, decisionRowMarkup, hasUnsentAnswer, optionCard, undecidedMarkup } from './decide.ts';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import type { Board } from '../shared/board.ts';
+import { answerDraftKeys, decisionCardMarkup, decisionRowMarkup, hasUnsentAnswer, optionCard, renderDecide, undecidedMarkup } from './decide.ts';
 import { Drafts } from './Drafts.ts';
 import { exampleBoard } from './explore/testing/ExampleBoard.ts';
 import { exampleDecision, exampleOption } from './testing/ExampleDecision.ts';
@@ -37,6 +38,69 @@ describe('the markup of a decision', () => {
     const decision = exampleDecision('D1', { illustration: '<svg></svg></div>' });
 
     expect(decisionCardMarkup(exampleBoard({ decisions: [decision] }), decision)).toContain('<div class="illustration"></div>');
+  });
+});
+
+describe('the focus key', () => {
+  test('of an option names its point too, so that the focus does not go to the same option of another point', () => {
+    const option = exampleOption('B');
+
+    expect(optionCard(exampleDecision('D1'), option)).toContain('data-focus-key="option D1 B"');
+    expect(optionCard(exampleDecision('D2'), option)).toContain('data-focus-key="option D2 B"');
+  });
+
+  test('of a point in the list names that point', () => {
+    expect(decisionRowMarkup(exampleDecision('D1'))).toContain('data-focus-key="decision D1"');
+  });
+
+  test('is on the button to start deciding', () => {
+    expect(undecidedMarkup(exampleBoard({ decisions: [exampleDecision('D1')] }))).toContain('data-focus-key="startDeciding"');
+  });
+});
+
+describe('renderDecide without points', () => {
+  const pageGlobals = { document: globalThis.document, HTMLElement: globalThis.HTMLElement };
+
+  /** Keeps the markup that it was made of, and finds nothing in it. */
+  class FakeElement {
+    constructor(readonly markup: string) {}
+
+    querySelector(): null {
+      return null;
+    }
+  }
+
+  class FakeTemplate {
+    innerHTML = '';
+
+    get content() {
+      return { firstElementChild: new FakeElement(this.innerHTML) };
+    }
+  }
+
+  beforeEach(() => {
+    Object.assign(globalThis, { document: { activeElement: null, createElement: () => new FakeTemplate() }, HTMLElement: FakeElement });
+  });
+
+  afterEach(() => {
+    Object.assign(globalThis, pageGlobals);
+  });
+
+  function shownFor(board: Partial<Board>): string {
+    let shown = '';
+    const container = Object.assign(Object.create(null), { querySelectorAll: () => [], replaceChildren: (element: FakeElement) => (shown = element.markup) });
+    renderDecide(container, Object.assign(Object.create(null), { board: exampleBoard(board) }));
+
+    return shown;
+  }
+
+  test('says after the last one was removed what it said before deciding started', () => {
+    expect(shownFor({ decisionsStarted: true })).toContain('No decisions yet');
+    expect(shownFor({ decisionsStarted: true })).toBe(shownFor({ decisionsStarted: false }));
+  });
+
+  test('says that Claude drafts while a list is asked for', () => {
+    expect(shownFor({ decisionsStarted: true, decisionListRequested: true })).toContain('Claude is drafting the decisions');
   });
 });
 

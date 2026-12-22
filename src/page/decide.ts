@@ -29,7 +29,10 @@ const stateMarks: Record<Decision['state'], { label: string; className: string }
 };
 
 export function renderDecide(container: HTMLElement, context: PhaseContext): void {
-  renderAroundFocus(container, () => container.replaceChildren(context.board.decisionsStarted ? buildDeciding(context) : buildUndecided(context)));
+  const { decisionsStarted, decisions } = context.board;
+  const hasPointsToDecide = decisionsStarted && decisions.length > 0;
+
+  renderAroundFocus(container, () => container.replaceChildren(hasPointsToDecide ? buildDeciding(context) : buildUndecided(context)));
 }
 
 /** None when the point in view is settled, or when no point is in view. */
@@ -37,7 +40,7 @@ export function otherAnswerField(container: HTMLElement): HTMLTextAreaElement | 
   return container.querySelector<HTMLTextAreaElement>('.other-answer textarea');
 }
 
-// ——— Before deciding starts ———
+// ——— Before deciding starts, or once every point was removed ———
 
 function buildUndecided(context: PhaseContext): HTMLElement {
   const card = htmlElement(undecidedMarkup(context.board));
@@ -58,7 +61,7 @@ export function undecidedMarkup({ decisions, decisionListRequested }: Board): st
   return `<section class="phase-card undecided">
     ${drafting || '<h2 class="phase-title">Deciding has not started yet</h2>'}
     <ul>${decisions.map((decision) => `<li><span class="decision-number">${escapeHtml(decision.id)}</span> ${escapeHtml(decision.title)}</li>`).join('')}</ul>
-    ${drafting ? '' : '<footer class="phase-footer"><button type="button" class="button primary" data-action="start">Start deciding</button></footer>'}
+    ${drafting ? '' : '<footer class="phase-footer"><button type="button" class="button primary" data-action="start" data-focus-key="startDeciding">Start deciding</button></footer>'}
   </section>`;
 }
 
@@ -72,7 +75,7 @@ function buildDeciding(context: PhaseContext): HTMLElement {
     <nav class="decision-list" aria-label="Decisions">
       <h2 class="decision-list-title">Decisions <span class="count-text">${progress.handled} / ${progress.raised}</span></h2>
       <ul></ul>
-      <button type="button" class="text-button back-to-explore">${icon('chevronRight', 12)}Back to exploring</button>
+      <button type="button" class="text-button back-to-explore" data-focus-key="backToExplore">${icon('chevronRight', 12)}Back to exploring</button>
     </nav>
     <div class="decision-main"></div>
   </div>`);
@@ -109,7 +112,7 @@ function buildDeciding(context: PhaseContext): HTMLElement {
 export function decisionRowMarkup(decision: Decision): string {
   const mark = stateMarks[decision.state];
 
-  return `<li><button type="button" class="decision-row state-${mark.className}">
+  return `<li><button type="button" class="decision-row state-${mark.className}" data-focus-key="decision ${escapeHtml(decision.id)}">
     <span class="decision-number">${escapeHtml(decision.id)}</span>
     <span class="decision-row-title">${escapeHtml(decision.title)}</span>
     <span class="state-mark" title="${escapeHtml(pendingNote(decision) || mark.label)}">${pendingNote(decision) ? '<span class="spinner small" aria-hidden="true"></span>' : stateIcon(decision.state)}</span>
@@ -122,7 +125,7 @@ function buildAllHandled(context: PhaseContext): HTMLElement {
   const banner = htmlElement(`<section class="phase-card all-handled">
     <h2 class="phase-title">Every point handled</h2>
     ${parked.length ? `<p>Parked, carried into the plan as open points: ${parked.map((decision) => `${escapeHtml(decision.id)} ${escapeHtml(decision.title)}`).join('; ')}.</p>` : ''}
-    <footer class="phase-footer"><button type="button" class="button primary">Go to Plan</button></footer>
+    <footer class="phase-footer"><button type="button" class="button primary" data-focus-key="goToPlan">Go to Plan</button></footer>
   </section>`);
 
   const button = banner.querySelector('button')!;
@@ -207,7 +210,7 @@ export function optionCard(decision: Decision, option: DecisionOption): string {
   const row = (label: string, title: string, text: string) =>
     text.trim() ? `<div class="option-row"><span class="option-row-label" title="${title}">${label}</span><span>${escapeHtml(text)}</span></div>` : '';
 
-  return `<div class="option-card${chosen ? ' chosen' : ''}" data-author="${escapeHtml(option.author)}" data-choice="${escapeHtml(option.key)}" role="button" tabindex="0">
+  return `<div class="option-card${chosen ? ' chosen' : ''}" data-author="${escapeHtml(option.author)}" data-choice="${escapeHtml(option.key)}" data-focus-key="option ${escapeHtml(decision.id)} ${escapeHtml(option.key)}" role="button" tabindex="0">
     <h4><span class="option-key">${escapeHtml(option.key)}</span>${escapeHtml(option.label)}${decision.positionOptionKey === option.key ? `<span class="claude-pick">${authorDot('claude')}Claude</span>` : ''}</h4>
     ${row('👍', 'Strongest case for', option.caseFor)}${row('⚔️', 'Hardest case against', option.caseAgainst)}${row('→', 'Leads to', option.leadsTo)}
   </div>`;
@@ -225,7 +228,7 @@ function nextOpenDecision(context: PhaseContext, current: Decision): Decision[] 
 function buildOutcome(context: PhaseContext, decision: Decision): HTMLElement {
   const area = htmlElement(`<section class="outcome">
     <div><strong>${decision.state === 'decided' ? 'Decided' : 'Dropped'}</strong>${decision.outcome ? ` · ${escapeHtml(decision.outcome)}` : ''}</div>
-    <button type="button" class="button">Reopen</button>
+    <button type="button" class="button" data-focus-key="reopen ${escapeHtml(decision.id)}">Reopen</button>
   </section>`);
 
   area.querySelector('button')!.addEventListener('click', () => context.act([{ type: 'reopenDecision', decision: decision.id }], `${decision.id} reopened`));
@@ -252,7 +255,7 @@ function buildAnswerArea(context: PhaseContext, decision: Decision, card: HTMLEl
 
   const area = htmlElement(`<section class="answer-area" aria-label="Your answer">
     ${decision.answer ? `<p class="answer-sent">${icon('check', 13, 2.6)}You answered ${decision.answer.optionKey ? `<strong>${escapeHtml(decision.answer.optionKey)}</strong>` : ''}${decision.answer.text ? ` “${escapeHtml(decision.answer.text)}”` : ''}<span class="muted"> · Claude takes it from here</span></p>` : ''}
-    <form class="other-answer"><label class="answer-field"><textarea rows="2" data-draft-key="${escapeHtml(remarkKey)}"></textarea>${keyCap('Tab')}</label><button type="submit" class="button primary next-button">Next</button></form>
+    <form class="other-answer"><label class="answer-field"><textarea rows="2" data-draft-key="${escapeHtml(remarkKey)}"></textarea>${keyCap('Tab')}</label><button type="submit" class="button primary next-button" data-focus-key="next ${escapeHtml(decision.id)}">Next</button></form>
   </section>`);
 
   const form = area.querySelector('form')!;
@@ -265,7 +268,7 @@ function buildAnswerArea(context: PhaseContext, decision: Decision, card: HTMLEl
     card.querySelector('.answer-slot')!.before(grid);
   }
 
-  grid.append(htmlElement(`<div class="option-card other-card" data-choice="${otherChoice}" role="button" tabindex="0"><h4><span class="option-key">…</span>Other</h4><p class="muted">An answer of your own, typed below.</p></div>`));
+  grid.append(htmlElement(`<div class="option-card other-card" data-choice="${otherChoice}" data-focus-key="otherAnswer ${escapeHtml(decision.id)}" role="button" tabindex="0"><h4><span class="option-key">…</span>Other</h4><p class="muted">An answer of your own, typed below.</p></div>`));
   const choiceCards = [...grid.querySelectorAll<HTMLElement>('.option-card[data-choice]')];
 
   // An option alone is a full answer and the text is a remark on it; Other needs the text to be the answer.
@@ -345,7 +348,7 @@ function buildAssumptionsCard(context: PhaseContext, decision: Decision): HTMLEl
     <h2 class="phase-title">${escapeHtml(decision.title)}</h2>
     <p class="muted">Built on without being confirmed. Confirm what holds; pull out what needs its own decision.</p>
     <ul class="assumption-list"></ul>
-    <footer class="phase-footer"><button type="button" class="button primary" data-action="confirm">Confirm ticked</button></footer>
+    <footer class="phase-footer"><button type="button" class="button primary" data-action="confirm" data-focus-key="confirmAssumptions">Confirm ticked</button></footer>
   </article>`);
 
   const { assumptionTicks } = context;
@@ -358,21 +361,21 @@ function buildAssumptionsCard(context: PhaseContext, decision: Decision): HTMLEl
     const row = htmlElement(`<li class="assumption-row${settled ? ' settled' : ''}">
       <label><input type="checkbox" ${settled ? 'disabled' : ''} ${assumption.confirmed || (!settled && assumptionTicks.isTicked(assumption)) ? 'checked' : ''} data-draft-key="assumption-${escapeHtml(assumption.text)}" />
         <span><span class="assumption-text">${escapeHtml(assumption.text)}</span>${assumption.reason ? `<span class="muted">${escapeHtml(assumption.reason)}</span>` : ''}</span></label>
-      ${assumption.confirmed ? '<span class="state-pill state-decided">Confirmed</span>' : assumption.pulledOut ? '<span class="state-pill state-open">Pulled out</span>' : '<button type="button" class="text-button">Pull out</button>'}
+      ${assumption.confirmed ? '<span class="state-pill state-decided">Confirmed</span>' : assumption.pulledOut ? '<span class="state-pill state-open">Pulled out</span>' : `<button type="button" class="text-button" data-focus-key="pullOut ${escapeHtml(assumption.text)}">Pull out</button>`}
     </li>`);
 
     const box = row.querySelector('input')!;
 
     box.addEventListener('change', () => assumptionTicks.setTicked(assumption, box.checked));
-    row.querySelector('.text-button')?.addEventListener('click', () => context.act([{ type: 'pullOutAssumption', index }], 'Pulled out to decide on its own'));
+    row.querySelector('.text-button')?.addEventListener('click', () => context.act([{ type: 'pullOutAssumption', index, text: assumption.text }], 'Pulled out to decide on its own'));
     list.append(row);
   });
   const confirm = card.querySelector<HTMLButtonElement>('[data-action="confirm"]')!;
   confirm.disabled = decision.state === 'decided';
   confirm.addEventListener('click', () => {
-    const indices = assumptionTicks.indicesToConfirm(decision.assumptions);
+    const assumptions = assumptionTicks.assumptionsToConfirm(decision.assumptions);
 
-    if (indices.length) context.act([{ type: 'confirmAssumptions', indices }], `${indices.length} confirmed`);
+    if (assumptions.length) context.act([{ type: 'confirmAssumptions', assumptions }], `${assumptions.length} confirmed`);
   });
 
   return card;

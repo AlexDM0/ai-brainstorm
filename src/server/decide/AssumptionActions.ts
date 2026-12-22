@@ -1,4 +1,4 @@
-import type { Action, Assumption, Decision } from '../../shared/board.ts';
+import type { Action, Assumption, AssumptionReference, Decision } from '../../shared/board.ts';
 import { BoardActionError } from '../transaction/BoardActionError.ts';
 import type { BoardTransaction } from '../transaction/BoardTransaction.ts';
 import { ASSUMPTIONS_DECISION_ID } from './DecisionContent.ts';
@@ -11,7 +11,9 @@ export function applyAssumptionAction(transaction: BoardTransaction, action: Ass
   switch (action.type) {
     case 'confirmAssumptions': {
       const group = transaction.touchedDecision(ASSUMPTIONS_DECISION_ID);
-      const confirmed = (action.indices ?? []).map((index) => requireAssumption(group, index));
+
+      if (!action.assumptions?.length) throw unnamedAssumption();
+      const confirmed = action.assumptions.map((reference) => requireAssumption(group, reference));
       const pulledOut = confirmed.find((assumption) => assumption.pulledOut);
 
       if (pulledOut) throw new BoardActionError(`The assumption "${pulledOut.text}" was pulled out to decide on its own; reopen ${group.id} to confirm it here`);
@@ -25,7 +27,7 @@ export function applyAssumptionAction(transaction: BoardTransaction, action: Ass
 
     case 'pullOutAssumption': {
       const group = transaction.touchedDecision(ASSUMPTIONS_DECISION_ID);
-      const assumption = requireAssumption(group, action.index);
+      const assumption = requireAssumption(group, action);
       assumption.pulledOut = true;
       assumption.confirmed = false;
       settleAssumptionsWhenDone(group);
@@ -44,10 +46,16 @@ function settleAssumptionsWhenDone(group: Decision): void {
   group.outcome = `${confirmed} confirmed${pulledOut ? `, ${pulledOut} pulled out to decide on their own` : ''}`;
 }
 
-function requireAssumption(group: Decision, index: number): Assumption {
-  const assumption = group.assumptions[index];
+/** A request can leave out either field. */
+function requireAssumption(group: Decision, { index, text }: Partial<AssumptionReference>): Assumption {
+  if (!Number.isFinite(index) || String(text) !== text) throw unnamedAssumption();
+  const assumption = group.assumptions[Number(index)];
 
-  if (!assumption) throw new BoardActionError(`There is no working assumption ${index}`);
+  if (assumption?.text !== text) throw new BoardActionError('The working assumptions changed in the meantime; look at the list again');
 
   return assumption;
+}
+
+function unnamedAssumption(): BoardActionError {
+  return new BoardActionError('Name each working assumption by its position, "index", and its "text"');
 }

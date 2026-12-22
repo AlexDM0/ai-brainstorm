@@ -1,4 +1,4 @@
-import type { Assumption } from '../shared/board.ts';
+import type { Assumption, AssumptionReference } from '../shared/board.ts';
 
 /** Which working assumptions User unticked. They go by their text, since Claude can move them in the list. */
 export class AssumptionTicks {
@@ -29,8 +29,8 @@ export class AssumptionTicks {
     else this.untickedTexts.add(assumption.text);
   }
 
-  /** The positions of what "Confirm ticked" confirms. */
-  indicesToConfirm(assumptions: Assumption[]): number[] {
-    return assumptions.flatMap((assumption, index) => (!assumption.confirmed && !assumption.pulledOut && this.isTicked(assumption) ? [index] : []));
+  /** What "Confirm ticked" confirms. */
+  assumptionsToConfirm(assumptions: Assumption[]): AssumptionReference[] {
+    return assumptions.flatMap((assumption, index) => (!assumption.confirmed && !assumption.pulledOut && this.isTicked(assumption) ? [{ index, text: assumption.text }] : []));
   }
 }

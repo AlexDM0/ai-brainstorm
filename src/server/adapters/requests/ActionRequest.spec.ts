@@ -90,8 +90,8 @@ function everyAction(): RequestBody[] {
     { type: 'decide', decision: 'D1', outcome: 'A file', option: 'A' },
     { type: 'parkDecision', decision: 'D1' },
     { type: 'reopenDecision', decision: 'D1' },
-    { type: 'confirmAssumptions', indices: [0] },
-    { type: 'pullOutAssumption', index: 0 },
+    { type: 'confirmAssumptions', assumptions: [{ index: 0, text: 'One user' }] },
+    { type: 'pullOutAssumption', index: 0, text: 'One user' },
     { type: 'setPlan', markdown: '# Short plan', updatedNote: 'Shorter' },
     { type: 'endSession', choice: 'Build it' },
     { type: 'requestResearch', idea: 'Outcomes', question: 'What is new?' },
@@ -188,7 +188,8 @@ describe('a value of the wrong type', () => {
     [{ type: 'updateDecision', decision: 'D1', facts: [{ text: 'Files are small', verified: 'no' }] }, '"facts[0].verified" must be true or false'],
     [{ type: 'updateDecision', decision: 'D1', flip: null }, '"flip" must be a text'],
     [{ type: 'commentOnPlan', blockIndex: 'first', excerpt: 'Plan', text: 'Shorter' }, '"blockIndex" must be a number'],
-    [{ type: 'confirmAssumptions', indices: ['length'] }, '"indices[0]" must be a number'],
+    [{ type: 'confirmAssumptions', assumptions: [{ index: 'length', text: 'One user' }] }, '"assumptions[0].index" must be a number'],
+    [{ type: 'pullOutAssumption', index: 0, text: 5 }, '"text" must be a text'],
     [{ type: 'completeResearch', research: 'R1', summary: 'A file', sources: [null] }, '"sources[0]" must be an object'],
   ];
 

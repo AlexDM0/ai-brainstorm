@@ -28,6 +28,7 @@ const decisionContent = {
 };
 
 const oneDecision = { decision: optionalText };
+const oneAssumption = { index: optional(number), text: optionalText };
 
 /**
  * The fields that must have a certain type. A missing or empty text, a reference to nothing, and a kind, place, phase, state
@@ -79,8 +80,8 @@ const FIELD_CHECKS: Record<Action['type'], Record<string, FieldCheck>> = {
   decide:              { ...oneDecision, outcome: optionalText, option: optionalText },
   parkDecision:        oneDecision,
   reopenDecision:      oneDecision,
-  confirmAssumptions:  { indices: optional(listOf(number)) },
-  pullOutAssumption:   { index: optional(number) },
+  confirmAssumptions:  { assumptions: optional(listOf(objectWith(oneAssumption))) },
+  pullOutAssumption:   oneAssumption,
   setPlan:             { markdown: optionalText, updatedNote: optionalText },
   endSession:          { choice: optionalText },
   requestResearch:     { idea: optionalText, question: optionalText },

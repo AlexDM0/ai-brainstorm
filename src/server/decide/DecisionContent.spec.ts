@@ -110,7 +110,7 @@ describe('a point that is settled no more', () => {
   });
 
   test('the working assumptions open when Claude replaces them', () => {
-    scratch.owner({ type: 'confirmAssumptions', indices: [0] });
+    scratch.owner({ type: 'confirmAssumptions', assumptions: [{ index: 0, text: 'One user' }] });
     scratch.claude({ type: 'updateDecision', decision: 'A', assumptions: [{ text: 'Two users' }] });
 
     expect(scratch.decision('A')).toMatchObject({ state: 'open', outcome: null, assumptions: [{ text: 'Two users', confirmed: false }] });
