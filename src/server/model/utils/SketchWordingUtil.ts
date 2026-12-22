@@ -1,9 +1,5 @@
+import { onOneLine } from '../../transaction/OnOneLine.ts';
 import type { SketchEvent, SketchRefusal } from '../@types/SketchActionTypes.ts';
-
-/** A watcher prints one line per request, so dictated text loses its line breaks. */
-function onOneLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
-}
 
 function eventSentence(event: SketchEvent): string {
   switch (event.kind) {

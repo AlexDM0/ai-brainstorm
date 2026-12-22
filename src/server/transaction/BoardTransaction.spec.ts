@@ -22,6 +22,14 @@ test('lists what is gone, and takes it off that list when it is there again', ()
   expect(comeback.commit([])).toMatchObject({ removals: others, ideas: [{ id: 'cost', revision: 3 }] });
 });
 
+test('keeps every request to Claude on one line', () => {
+  const transaction = new BoardTransaction(emptyBoard('Example topic'), 'owner');
+  transaction.addRequest('answered D1: "A file\r\nfor now"');
+
+  expect(transaction.requests).toEqual(['answered D1: "A file for now"']);
+  expect(transaction.commit([]).history).toEqual([{ revision: 1, actor: 'owner', summary: 'answered D1: "A file for now"', kind: 'request' }]);
+});
+
 test('finds a decision without touching it', () => {
   const transaction = new BoardTransaction(emptyBoard('Example topic'), 'owner');
 

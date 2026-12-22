@@ -8,14 +8,14 @@ const EXCERPT_CHARACTERS_KEPT = 160;
 export type PlanAction = Extract<Action, { type: 'requestPlan' | 'setPlanProgress' | 'setPlan' | 'commentOnPlan' | 'resolvePlanComment' }>;
 
 export function applyPlanAction(transaction: BoardTransaction, action: PlanAction): void {
-  const { board, summaries, requests } = transaction;
+  const { board, summaries } = transaction;
 
   switch (action.type) {
     case 'requestPlan': {
       board.planRequested = true;
       board.planProgress = 'Starting';
       board.phase = 'plan';
-      requests.push('asked Claude to write the plan');
+      transaction.addRequest('asked Claude to write the plan');
 
       return;
     }
@@ -46,13 +46,15 @@ export function applyPlanAction(transaction: BoardTransaction, action: PlanActio
       const plan = board.plan;
 
       if (!plan) throw new BoardActionError('There is no plan to comment on');
+
+      if (!Number.isSafeInteger(action.blockIndex) || action.blockIndex < 0) throw new BoardActionError('"blockIndex" must be a whole number from 0');
       const comments = plan.comments ?? [];
 
       board.planCommentCount += 1;
 
       const comment = {
         id:         `C${board.planCommentCount}`,
-        blockIndex: Number(action.blockIndex) || 0,
+        blockIndex: action.blockIndex,
         excerpt:    requireText(action.excerpt, 'excerpt').slice(0, EXCERPT_CHARACTERS_KEPT),
         text:       requireText(action.text, 'text'),
         revision:   transaction.nextRevision,
@@ -60,7 +62,7 @@ export function applyPlanAction(transaction: BoardTransaction, action: PlanActio
 
       plan.comments = [...comments, comment];
       plan.revision = transaction.nextRevision;
-      requests.push(`commented on the plan (${comment.id}) at "${comment.excerpt}": ${comment.text}`);
+      transaction.addRequest(`commented on the plan (${comment.id}) at "${comment.excerpt}": ${comment.text}`);
 
       return;
     }

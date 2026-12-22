@@ -39,7 +39,29 @@ describe('answering', () => {
     expect(scratch.decision('D4').answer).toEqual({ optionKey: null, text: 'Everyone' });
     scratch.claude({ type: 'dropDecision', decision: 'D2' });
     expect(scratch.owner({ type: 'answerDecision', decision: 'D1', option: 'A' })).toEqual(['answered D1: option A (A file); may affect D3']);
-    expect(scratch.decision('D2').awaitingRecheck).toBeUndefined();
+    expect(scratch.decision('D2').awaitingRecheck).toBeNull();
+  });
+
+  test('is told on one line, also when the text or the label of the option has more', () => {
+    scratch.claude({ type: 'updateDecision', decision: 'D4', options: [{ key: 'A', label: 'Every\none', caseFor: '', caseAgainst: '', leadsTo: '' }] });
+
+    expect(scratch.owner({ type: 'answerDecision', decision: 'D4', option: 'A', text: 'For now\r\nat least' })).toEqual(['answered D4: option A (Every one), "For now at least"']);
+    expect(scratch.board.history.at(-1)?.summary).toBe('answered D4: option A (Every one), "For now at least"');
+    expect(scratch.decision('D4').answer?.text).toBe('For now\r\nat least');
+  });
+
+  test('marks no parked point, but does mark what depends on it', () => {
+    scratch.claude({ type: 'updateDecision', decision: 'D3', dependsOn: ['D2'] }, { type: 'parkDecision', decision: 'D2' });
+
+    expect(scratch.owner({ type: 'answerDecision', decision: 'D1', option: 'A' })).toEqual(['answered D1: option A (A file); may affect D3']);
+    expect(scratch.decision('D2').awaitingRecheck ?? null).toBeNull();
+  });
+
+  test('replaces what was decided before', () => {
+    scratch.claude({ type: 'decide', decision: 'D1', outcome: 'A file' });
+    scratch.owner({ type: 'answerDecision', decision: 'D1', option: 'B' });
+
+    expect(scratch.decision('D1')).toMatchObject({ state: 'answered', outcome: null });
   });
 
   test('is refused without an option and a text, and for an unknown option', () => {
@@ -98,6 +120,13 @@ describe('deciding', () => {
     expect(() => scratch.claude({ type: 'decide', decision: 'D1', outcome: '' })).toThrow(new BoardActionError('"outcome" must be a non-empty text'));
     expect(() => scratch.claude({ type: 'decide', decision: 'D1', outcome: 'Done', option: 'C' })).toThrow(new BoardActionError('D1 has no option C'));
   });
+});
+
+test('reopening a point ends the wait for a fact', () => {
+  scratch.claude({ type: 'updateDecision', decision: 'D1', waitingOn: 'The size' });
+  scratch.owner({ type: 'reopenDecision', decision: 'D1' });
+
+  expect(scratch.decision('D1')).toMatchObject({ state: 'open', waitingOn: null, outcome: null });
 });
 
 test('reopening a point clears its answer, focuses it and marks the decided points that rest on it', () => {

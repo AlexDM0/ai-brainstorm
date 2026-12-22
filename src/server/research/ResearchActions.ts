@@ -13,7 +13,7 @@ export function applyResearchAction(transaction: BoardTransaction, action: Resea
       const question = requireText(action.question, 'question');
       const idea = action.idea ? transaction.idea(action.idea) : undefined;
 
-      transaction.requests.push(`asked Claude to research "${question}"${idea ? ` about "${idea.label}" (idea id ${idea.id})` : ''}`);
+      transaction.addRequest(`asked Claude to research "${question}"${idea ? ` about "${idea.label}" (idea id ${idea.id})` : ''}`);
 
       return;
     }

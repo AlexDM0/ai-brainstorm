@@ -129,10 +129,10 @@ assumptions are one group, `A`. Comments on the plan are named `C1`, `C2`, … i
 | Action | Fields | Effect |
 | --- | --- | --- |
 | `setPhase` | `phase` (`explore`, `model`, `decide`, `plan`) | Switches the page; the owner's tabs do the same. `model` only once the step has started |
-| `proposeDecisions` | `decisions`: a list of decision contents | Claude's list; deciding starts at once with the first point in focus. A point without a `kind` is `contested`. The list goes on after the numbers of earlier points, so it starts at `D1` only when none was added before; a `dependsOn` that names no point of the list is refused, and the answer says which numbers it gets |
+| `proposeDecisions` | `decisions`: a list of decision contents | Claude's list; deciding starts at once with the first point in focus. A point without a `kind` is `contested`. The list goes on after the numbers of earlier points, so it starts at `D1` only when none was added before; a `dependsOn` that names no point of the list is refused, and the answer says which numbers it gets. Refused with a second group of assumptions, and once deciding has started, unless every point was removed |
 | `addDecision` | decision content | A new point, with the next number; without a `kind` it is `raised` |
-| `updateDecision` | `decision`, any decision content, `state` | Fills in or changes a point |
-| `dropDecision`, `parkDecision` | `decision` | |
+| `updateDecision` | `decision`, any decision content, `state` | Fills in or changes a point. A point that it opens again, or that has to wait for a fact, loses its outcome |
+| `dropDecision`, `parkDecision` | `decision` | The point waits for no check any more, and a later answer does not mark it for one |
 | `removeDecision` | `decision` | Takes a point off the list entirely, for one that should never have been a decision |
 | `requestDecisionList` | `openPoints` | The owner pressed "Draft the decisions"; the page waits until Claude sends `proposeDecisions`. Open points of the sketches come along as `Learning loop · Lesson.keepFor` |
 | `startDeciding` | | The owner accepts the list; proposed points become open |
@@ -140,12 +140,12 @@ assumptions are one group, `A`. Comments on the plan are named `C1`, `C2`, … i
 | `answerDecision` | `decision`, `option` and/or `text` | The owner's answer: an option key, or anything typed in Other |
 | `decide` | `decision`, `outcome`, `option` | Claude records the point as settled; `outcome` is the one-line reason the plan cites |
 | `confirmCurrent` | `decisions` | Claude checked these after an answer upstream, and they still hold |
-| `reopenDecision` | `decision` | Opens it again; settled points that depend on it are marked to check |
-| `confirmAssumptions` | `indices` | The owner confirms working assumptions by position |
-| `pullOutAssumption` | `index` | The owner pulls one out to decide on its own |
+| `reopenDecision` | `decision` | Opens it again, without its answer, its outcome and the fact it waited for; settled points that depend on it are marked to check. The assumptions of `A` are all open to confirm again |
+| `confirmAssumptions` | `indices` | The owner confirms working assumptions by position; one that was pulled out is refused |
+| `pullOutAssumption` | `index` | The owner pulls one out to decide on its own; it is then not confirmed any more |
 | `requestPlan` | | The owner pressed Go to Plan (a request: it wakes Claude) |
 | `setPlanProgress` | `step` (or `null`) | What Claude is doing on the plan, shown with a spinner; `null` when it is done |
-| `commentOnPlan` | `blockIndex`, `excerpt`, `text` | The owner's comment on one part of the plan (a request: it wakes Claude) |
+| `commentOnPlan` | `blockIndex`, `excerpt`, `text` | The owner's comment on one part of the plan, counted from 0 (a request: it wakes Claude) |
 | `resolvePlanComment` | `comment` | Claude handled it, and it disappears |
 | `setPlan` | `markdown`, `updatedNote` | The plan document; `#D3` cites a decision, `[Proposed]` and `[Open]` mark what is not settled. The first `setPlan` after `completeReview` keeps the review mark, since it takes in what the review found; the next one clears it. A review that is still running keeps running |
 | `endSession` | `choice` | The owner's choice of where the result goes |
@@ -155,6 +155,14 @@ Decision content: `title`, `kind` (`redLine`, `contested`, `assumptions`, `raise
 `caseFor`, `caseAgainst`, `leadsTo`), `position`, `positionOption`, `flip`, `waitingOn` (a fact being checked),
 `claudeReply` (the answer to what the owner typed in Other), `illustration` (optional markup, usually an SVG mock-up), and
 for the group `A`, `assumptions` (`text`, `reason`).
+
+- `kind`: `assumptions` is for the group `A` alone, and `A` has no other. Without a `title` the group is called "Working
+  assumptions".
+- `dependsOn`: ids in any case, of points that are on the board; the point itself is refused.
+- `options`: a new list replaces the old one. Two options with the same key are refused; an option without a key gets the
+  letter of its place. A position or an answer that names an option that is gone is cleared, and an answered point is then
+  open again.
+- `assumptions`: a new list replaces the old one, and opens the group again when it was settled.
 
 What the page shows of outside text: raw HTML in markdown (`setPlan`, `completeResearch`) shows as text, `#D3` and `#R1`
 cite in running text but not in code or links, and a link or source opens only for `http`, `https`, `mailto` or a relative

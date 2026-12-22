@@ -223,7 +223,8 @@ phase, by tab or in words; when User says to start deciding and the board is not
 - **Dependencies.** Give every point its `dependsOn`: the points whose answer could change it. An answer marks those
   downstream points for a recheck, so a missing link is a knock-on effect nobody checks. A list is numbered from `D1`, or
   on from the highest number used before; when the server refuses a number that is not on the list, it says which
-  numbers the points get: send the list again with those.
+  numbers the points get: send the list again with those. Later, `addDecision` and `updateDecision` take only points
+  that are on the board, and never the point itself.
 - **The point in focus.** Before arguing a point in the chat, `focusDecision` it and fill its card with
   `updateDecision`: `whyItMatters`, `buildsOn`, `dependsOn`, `facts` (unverified ones with `verified: false`),
   `options` with `caseFor` (👍), `caseAgainst` (⚔️) and `leadsTo`, `position` (🎯) with `positionOption`, and `flip`
@@ -237,7 +238,8 @@ phase, by tab or in words; when User says to start deciding and the board is not
   a spinner on the page until then. That is what the notification is for. Speak in the chat only when an answer raises a consequence User
   has to settle, in a line or two. A bare option decides that option as written. Text in Other is
   answered like the same words in the chat: put the reply in `claudeReply`; a third answer becomes a new option with
-  `author: "owner"`; a wrong question is reworded (`updateDecision` `title`), split (`addDecision`) or dropped; a fact
+  `author: "owner"` (send the other options along: a new list replaces the old one, and an answer that names an option
+  that is gone is cleared); a wrong question is reworded (`updateDecision` `title`), split (`addDecision`) or dropped; a fact
   to check sets `waitingOn` until it returns; "park it" is `parkDecision`.
 - **Settling.** Only what User settled in words is decided: then `decide` with the `outcome` as User settled it, in
   one line, and the chosen `option`. After each answer, update the points it changed (moot ones `dropDecision`,

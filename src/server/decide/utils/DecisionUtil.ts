@@ -5,8 +5,12 @@ function describe(decision: Decision): string {
   return `${decision.id} "${decision.title}"`;
 }
 
+function findOption(decision: Decision, key: string): DecisionOption | undefined {
+  return decision.options.find((candidate) => candidate.key.trim().toLowerCase() === String(key).trim().toLowerCase());
+}
+
 function requireOption(decision: Decision, key: string): DecisionOption {
-  const option = decision.options.find((candidate) => candidate.key.toLowerCase() === String(key).trim().toLowerCase());
+  const option = findOption(decision, key);
 
   if (!option) throw new BoardActionError(`${decision.id} has no option ${key}`);
 
@@ -14,4 +18,4 @@ function requireOption(decision: Decision, key: string): DecisionOption {
 }
 
 /** Names a decision in a history sentence, and finds an option in it. */
-export const DecisionUtil = { describe, requireOption } as const;
+export const DecisionUtil = { describe, findOption, requireOption } as const;

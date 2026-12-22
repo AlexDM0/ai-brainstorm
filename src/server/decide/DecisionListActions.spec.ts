@@ -24,6 +24,10 @@ describe('asking for the list', () => {
       .toEqual(['asked Claude to draft the decision list, with the open points of the sketches: Goals · Goal.text; Goals · Goal.due']);
   });
 
+  test('is told on one line, also when an open point has more', () => {
+    expect(scratch.owner({ type: 'requestDecisionList', openPoints: ['Goals ·\nGoal.text'] })).toEqual(['asked Claude to draft the decision list, with the open points of the sketches: Goals · Goal.text']);
+  });
+
   test('is refused for open points that are no list of texts', () => {
     const refusal = new BoardActionError('"openPoints" must be a list of texts');
 
@@ -71,6 +75,30 @@ describe('proposing the list', () => {
     scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage', dependsOn: ['D2', 'A'] }, { title: 'Format' }, { kind: 'assumptions' }] });
 
     expect(scratch.decision('D1').dependsOn).toEqual(['D2', 'A']);
+  });
+
+  test('stores what a point depends on as the list writes it, and refuses a point that depends on itself', () => {
+    expect(() => scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage', dependsOn: ['d1'] }] })).toThrow(new BoardActionError('D1 cannot depend on itself'));
+    scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage', dependsOn: [' d2', 'a'] }, { title: 'Format' }, { kind: 'assumptions' }] });
+
+    expect(scratch.decision('D1').dependsOn).toEqual(['D2', 'A']);
+  });
+
+  test('is refused with two groups of working assumptions, and changes nothing', () => {
+    scratch.claude({ type: 'addDecision', title: 'Early' });
+    const before = structuredClone(scratch.board);
+
+    expect(() => scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage' }, { kind: 'assumptions' }, { kind: 'assumptions', title: 'More' }] }))
+      .toThrow(new BoardActionError('A already exists'));
+    expect(scratch.board).toEqual(before);
+  });
+
+  test('is taken again once the last point is removed, and answers the request for it', () => {
+    scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage' }] }, { type: 'removeDecision', decision: 'D1' });
+    scratch.owner({ type: 'requestDecisionList' });
+    scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Format' }] });
+
+    expect(scratch.board).toMatchObject({ decisionListRequested: false, decisionsStarted: true, focusDecisionId: 'D2', decisions: [{ id: 'D2', state: 'open' }] });
   });
 
   test('without a point does not start deciding', () => {
@@ -134,7 +162,7 @@ describe('adding a point', () => {
 });
 
 describe('what a point holds', () => {
-  beforeEach(() => void scratch.claude({ type: 'addIdea', label: 'Outcomes' }, { type: 'proposeDecisions', decisions: [{ title: 'Storage' }] }));
+  beforeEach(() => void scratch.claude({ type: 'addIdea', label: 'Outcomes' }, { type: 'proposeDecisions', decisions: [{ title: 'Storage' }, { title: 'Format' }] }));
 
   test('is filled in by an update, which names the fields', () => {
     expect(scratch.claude({
@@ -145,7 +173,7 @@ describe('what a point holds', () => {
       sources:        ['outcomes'],
       whyItMatters:   ' It lasts ',
       buildsOn:       'Outcomes',
-      dependsOn:      ['D7'],
+      dependsOn:      ['D2'],
       facts:          [{ text: ' Files are small ', source: 'Measured', verified: true }],
       options:        [{ key: '', label: 'A file', caseFor: 'Simple', caseAgainst: 'Slow', leadsTo: 'A format' }, { key: 'x', label: 'A database', author: 'owner', caseFor: '', caseAgainst: '', leadsTo: '' }],
       position:       'A file',
@@ -155,7 +183,7 @@ describe('what a point holds', () => {
       claudeReply:    ' Fair ',
       assumptions:    [{ text: 'One user', reason: 'Said so' }, { text: 'One machine' }],
     })).toEqual([
-      'updated D1 (title, sources, whyItMatters, buildsOn, position, flip, illustration, dependsOn, facts, options, positionOption, claudeReply, assumptions): "Where to store"',
+      'updated D1 (title, kind, sources, whyItMatters, buildsOn, position, flip, illustration, dependsOn, facts, options, positionOption, claudeReply, assumptions): "Where to store"',
     ]);
 
     expect(scratch.decision('D1')).toMatchObject({
@@ -163,7 +191,7 @@ describe('what a point holds', () => {
       kind:              'contested',
       sourceIdeaIds:     ['outcomes'],
       whyItMatters:      'It lasts',
-      dependsOn:         ['D7'],
+      dependsOn:         ['D2'],
       facts:             [{ text: 'Files are small', source: 'Measured', verified: true }],
       options:           [{ key: 'A', label: 'A file', author: 'claude', caseFor: 'Simple', caseAgainst: 'Slow', leadsTo: 'A format' }, { key: 'X', author: 'owner' }],
       positionOptionKey: 'A',
@@ -191,7 +219,7 @@ describe('what a point holds', () => {
   });
 
   test('takes any state, and an update without a field changes nothing', () => {
-    expect(scratch.claude({ type: 'updateDecision', decision: 'D1', state: 'decided', kind: 'redLine' })).toEqual(['updated D1 (state decided)']);
+    expect(scratch.claude({ type: 'updateDecision', decision: 'D1', state: 'decided', kind: 'redLine' })).toEqual(['updated D1 (kind, state decided)']);
     expect(scratch.decision('D1')).toMatchObject({ state: 'decided', kind: 'redLine' });
     expect(scratch.claude({ type: 'updateDecision', decision: 'D1' })).toEqual(['updated D1 (nothing)']);
   });
@@ -209,10 +237,10 @@ describe('what a point holds', () => {
     expect(scratch.board).toEqual(before);
   });
 
-  test('takes every state and kind there is', () => {
+  test('takes every state there is, and every kind of a numbered point', () => {
     for (const state of ['proposed', 'open', 'answered', 'waiting', 'toCheck', 'decided', 'dropped', 'parked'] as const) scratch.claude({ type: 'updateDecision', decision: 'D1', state });
 
-    for (const kind of ['redLine', 'contested', 'assumptions', 'raised'] as const) scratch.claude({ type: 'updateDecision', decision: 'D1', kind });
+    for (const kind of ['redLine', 'contested', 'raised'] as const) scratch.claude({ type: 'updateDecision', decision: 'D1', kind });
     expect(scratch.decision('D1')).toMatchObject({ state: 'parked', kind: 'raised' });
   });
 
@@ -251,6 +279,15 @@ describe('leaving the list', () => {
   test('a dropped and a parked point stay on it', () => {
     expect(scratch.owner({ type: 'dropDecision', decision: 'D1' }, { type: 'parkDecision', decision: 'D2' })).toEqual(['dropped D1 "Storage"', 'parked D2 "Format"']);
     expect(scratch.board.decisions.map((decision) => decision.state)).toEqual(['dropped', 'parked']);
+  });
+
+  test('a dropped and a parked point wait for no check any more', () => {
+    scratch.claude({ type: 'updateDecision', decision: 'D2', dependsOn: ['D1'] }, { type: 'addDecision', title: 'Editor', dependsOn: ['D1'] });
+    scratch.owner({ type: 'answerDecision', decision: 'D1', text: 'A file' });
+    expect([scratch.decision('D2').awaitingRecheck, scratch.decision('D3').awaitingRecheck]).toEqual(['D1', 'D1']);
+    scratch.owner({ type: 'dropDecision', decision: 'D2' }, { type: 'parkDecision', decision: 'D3' });
+
+    expect([scratch.decision('D2').awaitingRecheck, scratch.decision('D3').awaitingRecheck]).toEqual([null, null]);
   });
 
   test('the point in focus can be chosen', () => {

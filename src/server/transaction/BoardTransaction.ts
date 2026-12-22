@@ -1,6 +1,7 @@
 import type { Author, Board, Decision, HistoryKind, Idea, Reference } from '../../shared/board.ts';
 import type { BeforeImages, Entity, EntityKey, EntityKind } from './@types/EntityTypes.ts';
 import { BoardActionError } from './BoardActionError.ts';
+import { onOneLine } from './OnOneLine.ts';
 import { EntityUtil } from './utils/EntityUtil.ts';
 import { LabelUtil } from './utils/LabelUtil.ts';
 
@@ -9,10 +10,9 @@ const REMOVALS_KEPT = 500;
 
 /** Applies a list of actions to a working copy, recording what each touched, so the whole list lands or none of it. */
 export class BoardTransaction {
-  readonly board:     Board;
-  readonly summaries: string[] = [];
-  /** Summaries of requests to Claude, kept apart so a watcher can wake Claude for these alone. */
-  readonly requests:  string[] = [];
+  readonly board:                    Board;
+  readonly summaries:                string[] = [];
+  private readonly requestSummaries: string[] = [];
   private readonly touched = new Map<EntityKey, Entity | null>();
 
   constructor(private readonly original: Board, readonly actor: Author) {
@@ -26,6 +26,15 @@ export class BoardTransaction {
 
   get beforeImages(): BeforeImages {
     return this.touched;
+  }
+
+  /** Summaries of requests to Claude, kept apart so a watcher can wake Claude for these alone. */
+  get requests(): readonly string[] {
+    return this.requestSummaries;
+  }
+
+  addRequest(summary: string): void {
+    this.requestSummaries.push(onOneLine(summary));
   }
 
   touch(kind: EntityKind, id: string): void {
@@ -55,8 +64,12 @@ export class BoardTransaction {
     return idea;
   }
 
+  findDecision(reference: string): Decision | undefined {
+    return this.board.decisions.find((candidate) => candidate.id.toLowerCase() === String(reference).trim().toLowerCase());
+  }
+
   decision(reference: string): Decision {
-    const decision = this.board.decisions.find((candidate) => candidate.id.toLowerCase() === String(reference).trim().toLowerCase());
+    const decision = this.findDecision(reference);
 
     if (!decision) throw new BoardActionError(`No decision ${reference}`);
 
@@ -94,7 +107,7 @@ export class BoardTransaction {
     return board;
   }
 
-  private addToHistory(summaries: string[], kind: HistoryKind): void {
+  private addToHistory(summaries: readonly string[], kind: HistoryKind): void {
     for (const summary of summaries) this.board.history.push({ revision: this.board.revision, actor: this.actor, summary, kind });
   }
 }

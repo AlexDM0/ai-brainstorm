@@ -13,9 +13,12 @@ export function recordSketchAction(transaction: BoardTransaction, sketchSources:
 
   if (!event) return;
   const summary = SketchWordingUtil.eventSentence(event);
-  const target = isRequestToClaude(event) ? transaction.requests : transaction.summaries;
+  const isRequest = isRequestToClaude(event);
 
-  if (!target.includes(summary)) target.push(summary);
+  if ((isRequest ? transaction.requests : transaction.summaries).includes(summary)) return;
+
+  if (isRequest) transaction.addRequest(summary);
+  else transaction.summaries.push(summary);
 }
 
 /** Refuses to open the Model phase before the step has started. */

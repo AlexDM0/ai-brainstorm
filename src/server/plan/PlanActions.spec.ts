@@ -93,6 +93,23 @@ describe('commenting', () => {
     expect(scratch.owner({ type: 'commentOnPlan', blockIndex: 0, excerpt: 'Plan', text: 'Longer' })).toEqual(['commented on the plan (C2) at "Plan": Longer']);
   });
 
+  test('is told on one line, and kept as it was written', () => {
+    expect(scratch.owner({ type: 'commentOnPlan', blockIndex: 0, excerpt: 'The\nplan', text: 'Shorter,\r\nplease' })).toEqual(['commented on the plan (C1) at "The plan": Shorter, please']);
+    expect(scratch.board.history.at(-1)?.summary).toBe('commented on the plan (C1) at "The plan": Shorter, please');
+    expect(scratch.board.plan?.comments?.[0]?.text).toBe('Shorter,\r\nplease');
+  });
+
+  test('is refused for a part that is not a whole number from 0', () => {
+    const before = structuredClone(scratch.board);
+
+    for (const blockIndex of [-1, 1.5, null]) {
+      expect(() => scratch.send([{ type: 'commentOnPlan', blockIndex, excerpt: 'Plan', text: 'Shorter' }], 'owner')).toThrow(new BoardActionError('"blockIndex" must be a whole number from 0'));
+    }
+
+    expect(() => scratch.send([{ type: 'commentOnPlan', excerpt: 'Plan', text: 'Shorter' }], 'owner')).toThrow(new BoardActionError('"blockIndex" must be a whole number from 0'));
+    expect(scratch.board).toEqual(before);
+  });
+
   test('is refused without an excerpt or a text, and a comment that does not exist is not resolved', () => {
     expect(() => scratch.owner({ type: 'commentOnPlan', blockIndex: 0, excerpt: '', text: 'Shorter' })).toThrow(new BoardActionError('"excerpt" must be a non-empty text'));
     expect(() => scratch.owner({ type: 'commentOnPlan', blockIndex: 0, excerpt: 'Plan', text: '' })).toThrow(new BoardActionError('"text" must be a non-empty text'));

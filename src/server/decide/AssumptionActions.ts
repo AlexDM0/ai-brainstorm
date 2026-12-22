@@ -12,6 +12,9 @@ export function applyAssumptionAction(transaction: BoardTransaction, action: Ass
     case 'confirmAssumptions': {
       const group = transaction.touchedDecision(ASSUMPTIONS_DECISION_ID);
       const confirmed = (action.indices ?? []).map((index) => requireAssumption(group, index));
+      const pulledOut = confirmed.find((assumption) => assumption.pulledOut);
+
+      if (pulledOut) throw new BoardActionError(`The assumption "${pulledOut.text}" was pulled out to decide on its own; reopen ${group.id} to confirm it here`);
 
       for (const assumption of confirmed) assumption.confirmed = true;
       settleAssumptionsWhenDone(group);
@@ -24,6 +27,7 @@ export function applyAssumptionAction(transaction: BoardTransaction, action: Ass
       const group = transaction.touchedDecision(ASSUMPTIONS_DECISION_ID);
       const assumption = requireAssumption(group, action.index);
       assumption.pulledOut = true;
+      assumption.confirmed = false;
       settleAssumptionsWhenDone(group);
       summaries.push(`pulled out the assumption "${assumption.text}" to decide on its own`);
 
@@ -34,8 +38,8 @@ export function applyAssumptionAction(transaction: BoardTransaction, action: Ass
 
 function settleAssumptionsWhenDone(group: Decision): void {
   if (group.assumptions.length === 0 || !group.assumptions.every((assumption) => assumption.confirmed || assumption.pulledOut)) return;
-  const confirmed = group.assumptions.filter((assumption) => assumption.confirmed).length;
-  const pulledOut = group.assumptions.length - confirmed;
+  const pulledOut = group.assumptions.filter((assumption) => assumption.pulledOut).length;
+  const confirmed = group.assumptions.length - pulledOut;
   group.state = 'decided';
   group.outcome = `${confirmed} confirmed${pulledOut ? `, ${pulledOut} pulled out to decide on their own` : ''}`;
 }

@@ -21,6 +21,11 @@ test('asking for research is a request, about an idea or on its own', () => {
   expect(() => scratch.owner({ type: 'requestResearch', question: 'What?', idea: 'Missing' })).toThrow(new BoardActionError('No idea matches "Missing"'));
 });
 
+test('a request for research is one line, also for a question of more', () => {
+  expect(scratch.owner({ type: 'requestResearch', question: 'What is usual?\n\nAnd what is new?' })).toEqual(['asked Claude to research "What is usual? And what is new?"']);
+  expect(scratch.board.history.at(-1)?.summary).toBe('asked Claude to research "What is usual? And what is new?"');
+});
+
 describe('a research item', () => {
   test('starts as running, with the next number', () => {
     expect(scratch.claude({ type: 'addResearch', question: ' What is usual? ', title: ' Usual ', ideas: ['Outcomes'], decisions: ['d1'] }, { type: 'addResearch', question: 'What is new?' }))

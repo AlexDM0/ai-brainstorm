@@ -17,5 +17,7 @@ test('names a decision by its number and title', () => {
 
 test('finds an option by its key, and refuses one that is not there', () => {
   expect(DecisionUtil.requireOption(decision, ' a')).toEqual(option);
+  expect(DecisionUtil.findOption({ ...decision, options: [{ ...option, key: 'a ' }] }, 'A')?.label).toBe('A file');
+  expect(DecisionUtil.findOption(decision, 'B')).toBeUndefined();
   expect(() => DecisionUtil.requireOption(decision, 'B')).toThrow('D1 has no option B');
 });

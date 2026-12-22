@@ -2,6 +2,7 @@ import type { Action } from '../../shared/board.ts';
 import { BoardActionError } from '../transaction/BoardActionError.ts';
 import type { BoardTransaction } from '../transaction/BoardTransaction.ts';
 import { requireText } from '../transaction/RequireText.ts';
+import { clearOutcome } from './DecisionContent.ts';
 import { DecisionUtil } from './utils/DecisionUtil.ts';
 
 export type DecisionAnswerAction = Extract<Action, { type: 'answerDecision' | 'confirmCurrent' | 'decide' | 'reopenDecision' }>;
@@ -18,11 +19,12 @@ export function applyDecisionAnswerAction(transaction: BoardTransaction, action:
       if (!optionKey && !text) throw new BoardActionError('An answer needs an option or a text');
       decision.answer = { optionKey, text };
       decision.state = 'answered';
+      decision.outcome = null;
       decision.claudeReply = null;
       const chosen = optionKey ? `option ${optionKey} (${DecisionUtil.requireOption(decision, optionKey).label})` : '';
       const affected = markDependentsForRecheck(transaction, decision.id);
 
-      transaction.requests.push(
+      transaction.addRequest(
         `answered ${decision.id}: ${[chosen, text ? `"${text}"` : ''].filter(Boolean).join(', ')}${affected.length ? `; may affect ${affected.join(', ')}` : ''}`,
       );
 
@@ -54,7 +56,8 @@ export function applyDecisionAnswerAction(transaction: BoardTransaction, action:
     case 'reopenDecision': {
       const decision = transaction.touchedDecision(action.decision);
       decision.state = 'open';
-      decision.outcome = null;
+      decision.waitingOn = null;
+      clearOutcome(decision);
       decision.answer = null;
       decision.claudeReply = null;
       board.focusDecisionId = decision.id;
@@ -74,22 +77,27 @@ export function applyDecisionAnswerAction(transaction: BoardTransaction, action:
   }
 }
 
-/** Marks every point that depends on this one, directly or through others, as waiting for Claude to check it again. */
+/**
+ * Marks every point that depends on this one, directly or through others, as waiting for Claude to check it again. A parked
+ * point is not checked itself, but what depends on it is.
+ */
 function markDependentsForRecheck(transaction: BoardTransaction, answeredId: string): string[] {
   const affected: string[] = [];
+  const reached = new Set([answeredId]);
   const queue = [answeredId];
 
   while (queue.length > 0) {
     const current = queue.shift()!;
 
     for (const dependent of transaction.board.decisions) {
-      if (!dependent.dependsOn.includes(current) || affected.includes(dependent.id) || dependent.id === answeredId) continue;
+      if (!dependent.dependsOn.includes(current) || reached.has(dependent.id) || dependent.state === 'dropped') continue;
+      reached.add(dependent.id);
+      queue.push(dependent.id);
 
-      if (dependent.state === 'dropped') continue;
+      if (dependent.state === 'parked') continue;
       transaction.touch('decision', dependent.id);
       dependent.awaitingRecheck = answeredId;
       affected.push(dependent.id);
-      queue.push(dependent.id);
     }
   }
 
