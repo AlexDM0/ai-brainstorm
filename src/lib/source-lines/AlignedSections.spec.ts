@@ -26,7 +26,7 @@ describe('alignedSections', () => {
 
   test('compares a deleted model with nothing, not with the one that came in its place', () => {
     const before = ['interface A {', '  id: string', '}'];
-    const after = ['interface B {', '  id: string', '}'];
+    const after = ['interface B {', '  id: string', '  text: string', '}'];
 
     expect(partsOf(before, after)).toEqual([{ before: [], after, isModel: false }, { before, after: [], isModel: false }]);
   });

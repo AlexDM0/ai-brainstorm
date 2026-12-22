@@ -26,7 +26,18 @@ describe('pairedModels', () => {
   });
 
   test('takes one shared field for no proof of a new name', () => {
-    expect(pairsBetween([model('Run', 'id')], [model('Note', 'id')])).toEqual([]);
+    expect(pairsBetween([model('Run', 'id')], [model('Note', 'id', 'text')])).toEqual([]);
+  });
+
+  test('pairs a small model that is the same but for its name, also where it names itself', () => {
+    expect(pairsBetween([model('Run', 'id')], [model('Attempt', 'id')])).toEqual(['Run0-Attempt0']);
+    expect(pairsBetween([model('Run', 'next: Run')], [model('Attempt', 'next: Attempt')])).toEqual(['Run0-Attempt0']);
+    expect(pairsBetween([model('Run')], [model('Attempt')])).toEqual(['Run0-Attempt0']);
+  });
+
+  test('pairs no small model when two could be the renamed one', () => {
+    expect(pairsBetween([model('Run', 'id')], [model('Attempt', 'id'), model('Note', 'id')])).toEqual([]);
+    expect(pairsBetween([model('Run', 'id'), model('Stage', 'id')], [model('Attempt', 'id')])).toEqual([]);
   });
 
   test('leaves the larger model in place when two changed places', () => {

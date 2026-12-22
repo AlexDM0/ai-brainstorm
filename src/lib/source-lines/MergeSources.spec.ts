@@ -125,11 +125,20 @@ describe('mergeSources', () => {
   test('keeps a changed model when they replace it by another one, and adds theirs', () => {
     const base = 'interface Run {\n  id: string\n}';
     const mine = 'interface Run {\n  id: string\n  user: string\n}';
-    const theirs = 'interface Note {\n  id: string\n}';
+    const theirs = 'interface Note {\n  id: string\n  text: string\n}';
     const merged = mergeSources(base, mine, theirs);
 
     expect(merged).toContain(mine);
     expect(merged).toContain(theirs);
+  });
+
+  test.each([['one field', '  id: string\n'], ['no field', '']])('adds a field to a model with %s that the other side only renamed', (_, field) => {
+    const sourceOf = (name: string, added = '') => `interface ${name} {\n${field}${added}}\n\ninterface Stage {\n  id: string\n}`;
+    const withUser = sourceOf('Run', '  user: string\n');
+    const merged = sourceOf('Attempt', '  user: string\n');
+
+    expect(mergeSources(sourceOf('Run'), sourceOf('Attempt'), withUser)).toBe(merged);
+    expect(mergeSources(sourceOf('Run'), withUser, sourceOf('Attempt'))).toBe(merged);
   });
 
   test('adds a field to a model that the other side renamed', () => {
