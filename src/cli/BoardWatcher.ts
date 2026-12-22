@@ -15,13 +15,14 @@ interface SeenBoard {
 const checkAnswer = FieldCheckUtil.objectWith({
   revision: FieldCheckUtil.wholeNumber,
   history:  FieldCheckUtil.listOf(FieldCheckUtil.objectWith({ revision: FieldCheckUtil.wholeNumber, kind: FieldCheckUtil.text, summary: FieldCheckUtil.text })),
-  opened:   FieldCheckUtil.absentOr(FieldCheckUtil.objectWith({ boardFile: FieldCheckUtil.text, revision: FieldCheckUtil.wholeNumber })),
+  opened:   FieldCheckUtil.absentOr(FieldCheckUtil.objectWith({ boardFile: FieldCheckUtil.text, revision: FieldCheckUtil.wholeNumber, at: FieldCheckUtil.wholeNumber })),
 });
 
 /** Asks the board on a port for the requests that the owner made since the watcher started, each one time. */
 export class BoardWatcher {
   private seen: SeenBoard | null = null;
   private hasPolled = false;
+  private readonly startedAt = Date.now();
 
   constructor(private readonly port: number, private readonly answerTimeoutMilliseconds = ANSWER_TIMEOUT_MILLISECONDS) {}
 
@@ -42,7 +43,8 @@ export class BoardWatcher {
       return history.flatMap((entry) => (entry.kind === 'request' ? [requestLine(entry.summary, entry.revision)] : []));
     }
 
-    if (isFirstPoll) {
+    // A first poll can fail while the board runs already.
+    if (isFirstPoll || (opened && opened.at < this.startedAt)) {
       this.seen = { boardFile, revision };
 
       return [];

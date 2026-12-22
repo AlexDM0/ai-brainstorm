@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { join } from 'node:path';
 import { serveBoard } from '../server/BoardServer.ts';
 import { ScratchBoard } from '../server/testing/ScratchBoard.ts';
@@ -133,6 +133,21 @@ test('goes on after any answer that is not from a board', async () => {
 
   await stop();
   start();
+  expect(await watcher.poll()).toHaveLength(1);
+});
+
+test('tells nothing old of a board that ran before it, when only the second poll reaches it', async () => {
+  setSystemTime(Date.now() + 1000);
+  const watcher = new BoardWatcher(port);
+  setSystemTime();
+  await stop();
+  startOther(() => Response.json({ error: 'Internal error' }, { status: 500 }));
+  expect(await watcher.poll()).toEqual([]);
+  await stop();
+  start();
+
+  expect(await watcher.poll()).toEqual([]);
+  ask('New');
   expect(await watcher.poll()).toHaveLength(1);
 });
 

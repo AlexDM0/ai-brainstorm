@@ -386,7 +386,8 @@ export interface ChangesSince {
 
 /** The changes as the API sends them. A watcher tells by `opened` what was on the board before the server started. */
 export interface ServedChanges extends ChangesSince {
-  opened: { boardFile: string; revision: number };
+  /** `at` is in milliseconds since 1970. */
+  opened: { boardFile: string; revision: number; at: number };
 }
 
 export function emptyBoard(topic: string): Board {

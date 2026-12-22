@@ -55,8 +55,8 @@ What changed since revision 12, with a sentence per change and the changed items
 curl -s 'localhost:4400/api/changes?since=12'
 ```
 
-`since` must be a whole number; anything else answers 400. `opened` in the answer names the board file and the revision it
-had when the server started.
+`since` must be a whole number; anything else answers 400. `opened` in the answer names the board file, when the server
+opened it (`at`, in milliseconds since 1970) and the revision it had then.
 
 The whole board: `curl -s localhost:4400/api/board`.
 

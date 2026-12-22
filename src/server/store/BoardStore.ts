@@ -27,14 +27,14 @@ export class BoardStore {
   private typing:                  Typing | null = null;
   private readonly sketchSources = new SketchSourceHistory();
   private readonly fileWasMissing: boolean;
-  /** Which board this store opened, and the revision it had then. */
+  /** Which board this store opened, when, and the revision it had then. */
   readonly opened:                 ServedChanges['opened'];
 
   constructor(private readonly filePath: string, initialTopic: string) {
     const storedBoard = new BoardIngestion(filePath).read();
     this.board = storedBoard ?? emptyBoard(initialTopic);
     this.fileWasMissing = storedBoard === null;
-    this.opened = { boardFile: filePath, revision: this.board.revision };
+    this.opened = { boardFile: filePath, revision: this.board.revision, at: Date.now() };
     this.sketchSources.remember(this.board.sketches, this.board.revision);
   }
 
