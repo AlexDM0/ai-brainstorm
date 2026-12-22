@@ -46,7 +46,7 @@ export function graphContent(board: Board, everyClusterIsFolded: boolean): Graph
     edges:             graphEdges(board, finishedResearch, nodeIds),
     openClusterLabels: new Map(
       board.clusters
-        .filter((cluster) => !cluster.folded && ideas.some((idea) => idea.clusterId === cluster.id))
+        .filter((cluster) => !cluster.folded && !everyClusterIsFolded && ideas.some((idea) => idea.clusterId === cluster.id))
         .map((cluster) => [cluster.id, cluster.label]),
     ),
   };

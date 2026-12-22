@@ -23,16 +23,26 @@ export interface Bounds {
 /** A balloon as it lies in the area on screen, named by its centre. */
 export interface NodeBox extends Point, Size {}
 
-/** Which part of the graph is in view. It fits everything until User zooms or pans, and then stays where User put it. */
+/**
+ * Which part of the graph is in view. It fits everything, or the one cluster that User opened from far out, until User
+ * zooms or pans, and then stays where User put it.
+ */
 export class GraphViewport {
   private scale = 1;
   private offsetX = 0;
   private offsetY = 0;
-  private isFollowingFit = true;
+  /** What the view fits, where no cluster means everything; null once User took over. */
+  private followed: { clusterId: string | null } | null = { clusterId: null };
+  private lastZoomWentOut = false;
   private isZoomedOut = false;
 
+  /** Whether everything is kept in view. */
   followsFit(): boolean {
-    return this.isFollowingFit;
+    return this.followed !== null && this.followed.clusterId === null;
+  }
+
+  followedClusterId(): string | null {
+    return this.followed?.clusterId ?? null;
   }
 
   /** Far enough out by hand that only the subjects can be read. */
@@ -40,23 +50,30 @@ export class GraphViewport {
     return this.isZoomedOut;
   }
 
-  followFit(): void {
-    this.isFollowingFit = true;
+  followFit(clusterId: string | null = null): void {
+    this.followed = { clusterId };
+  }
+
+  /** A view that follows one cluster would run away from the pointer that drags it. */
+  letGoOfCluster(): void {
+    if (this.followedClusterId() !== null) this.followed = null;
   }
 
   zoomAround(factor: number, anchor: Point): void {
-    const scale = Math.min(Math.max(this.scale * factor, MINIMUM_SCALE), MAXIMUM_SCALE);
+    // A fit can lie below the usual minimum, and zooming out from there must not zoom in.
+    const scale = Math.min(Math.max(this.scale * factor, Math.min(MINIMUM_SCALE, this.scale)), MAXIMUM_SCALE);
     const applied = scale / this.scale;
     this.scale = scale;
     this.offsetX = anchor.x - (anchor.x - this.offsetX) * applied;
     this.offsetY = anchor.y - (anchor.y - this.offsetY) * applied;
-    this.isFollowingFit = false;
+    this.lastZoomWentOut = factor < 1;
+    this.followed = null;
   }
 
   panBy(deltaX: number, deltaY: number): void {
     this.offsetX += deltaX;
     this.offsetY += deltaY;
-    this.isFollowingFit = false;
+    this.followed = null;
   }
 
   /** Moves the view for what lies over it, and still follows the fit. */
@@ -67,7 +84,7 @@ export class GraphViewport {
   /** Tells if `showsOnlySubjects` has another answer than before. */
   noticeZoomLevel(): boolean {
     const wasZoomedOut = this.isZoomedOut;
-    this.isZoomedOut = !this.isFollowingFit && this.scale < (wasZoomedOut ? UNFOLD_ABOVE_SCALE : FOLD_BELOW_SCALE);
+    this.isZoomedOut = this.followed === null && (wasZoomedOut ? this.scale < UNFOLD_ABOVE_SCALE : this.lastZoomWentOut && this.scale < FOLD_BELOW_SCALE);
 
     return this.isZoomedOut !== wasZoomedOut;
   }
@@ -77,7 +94,7 @@ export class GraphViewport {
    * below 1 it goes only that part of the way, so that a view that fits again and again glides there.
    */
   fit(bounds: Bounds[], area: Size, share = 1): void {
-    if (!this.isFollowingFit || area.width <= 0 || area.height <= 0 || bounds.length === 0) return;
+    if (this.followed === null || area.width <= 0 || area.height <= 0 || bounds.length === 0) return;
     const left = Math.min(...bounds.map((box) => box.left));
     const right = Math.max(...bounds.map((box) => box.right));
     const top = Math.min(...bounds.map((box) => box.top));

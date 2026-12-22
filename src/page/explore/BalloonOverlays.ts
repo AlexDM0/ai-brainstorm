@@ -30,15 +30,13 @@ interface CutNoticeOptions {
 }
 
 export function cutNotice({ idea, to, dependents, onKeep, onCut }: CutNoticeOptions): HTMLElement {
-  const count = dependents.length;
-
   const objection = idea.cutObjection
     ? `<section class="claude-callout"><div class="claude-heading">${authorDot('claude')}Claude</div><p>${escapeHtml(idea.cutObjection)}</p></section>`
     : '';
 
   const element = htmlElement(`<div class="popover" role="dialog">
     <h3>${escapeHtml(idea.label)} ${escapeHtml(placeTitles[to].toLowerCase())}?</h3>
-    <p>${count} ${count === 1 ? 'idea builds' : 'ideas build'} on this: ${dependents.map((dependent) => escapeHtml(dependent.label)).join(', ')}.</p>
+    <p>${dependentsSentence(dependents)}</p>
     ${objection}
     <div class="actions"><button type="button" class="button" data-answer="keep">Keep</button><button type="button" class="button" data-answer="cut">Cut anyway</button></div>
   </div>`);
@@ -47,6 +45,13 @@ export function cutNotice({ idea, to, dependents, onKeep, onCut }: CutNoticeOpti
   partOf(element, '[data-answer="cut"]').addEventListener('click', onCut);
 
   return element;
+}
+
+/** As markup. The last of them can go while the question is open. */
+export function dependentsSentence(dependents: Idea[]): string {
+  if (dependents.length === 0) return 'No ideas build on this any more.';
+
+  return `${dependents.length} ${dependents.length === 1 ? 'idea builds' : 'ideas build'} on this: ${dependents.map(({ label }) => escapeHtml(label)).join(', ')}.`;
 }
 
 export function mergeButton(keep: Idea, absorb: Idea, onMerge: () => void): HTMLElement {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { possibilitiesInOrder, rankingAfterDrop } from './PossibilitiesRow.ts';
 import { exampleBoard, exampleIdea } from './testing/ExampleBoard.ts';
 
-/** The row shows the ranking and a drop changes it: a drop lands before the one it was dropped on, from either side. */
+/** The row shows the ranking and a drop changes it: a drop takes the place of the one it was dropped on, from either side. */
 
 describe('possibilitiesInOrder', () => {
   test('takes the arrived ideas by rank', () => {
@@ -13,8 +13,20 @@ describe('possibilitiesInOrder', () => {
 });
 
 describe('rankingAfterDrop', () => {
-  test('puts the moved one before the target', () => {
-    expect(rankingAfterDrop(['a', 'b', 'c', 'd'], 'd', 'b')).toEqual(['a', 'd', 'b', 'c']);
-    expect(rankingAfterDrop(['a', 'b', 'c', 'd'], 'a', 'c')).toEqual(['b', 'a', 'c', 'd']);
+  const ideaIds = ['a', 'b', 'c', 'd'];
+
+  test('gives the moved one the place of the target, from either side', () => {
+    expect(rankingAfterDrop(ideaIds, 'd', 'b')).toEqual(['a', 'd', 'b', 'c']);
+    expect(rankingAfterDrop(ideaIds, 'a', 'c')).toEqual(['b', 'c', 'a', 'd']);
+  });
+
+  test('reaches the place of either neighbour, and the last', () => {
+    expect(rankingAfterDrop(ideaIds, 'b', 'c')).toEqual(['a', 'c', 'b', 'd']);
+    expect(rankingAfterDrop(ideaIds, 'b', 'a')).toEqual(['b', 'a', 'c', 'd']);
+    expect(rankingAfterDrop(ideaIds, 'a', 'd')).toEqual(['b', 'c', 'd', 'a']);
+  });
+
+  test('changes nothing for one that left the row while it was dragged', () => {
+    expect(rankingAfterDrop(ideaIds, 'gone', 'b')).toEqual(ideaIds);
   });
 });

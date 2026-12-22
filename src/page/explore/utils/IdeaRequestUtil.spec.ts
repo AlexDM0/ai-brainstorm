@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { exampleIdea } from '../testing/ExampleBoard.ts';
+import { exampleCluster, exampleIdea } from '../testing/ExampleBoard.ts';
 import { IdeaRequestUtil } from './IdeaRequestUtil.ts';
 
 /** User reads the message and undoes by it, so it must tell the same as the action does. */
@@ -27,7 +27,12 @@ describe('IdeaRequestUtil', () => {
   });
 
   test('says nothing about folding and ranking, which show for themselves', () => {
-    expect(IdeaRequestUtil.fold('cluster-cost', true).message).toBeUndefined();
+    expect(IdeaRequestUtil.fold(exampleCluster('money', false), true)).toEqual({ actions: [{ type: 'foldCluster', cluster: 'money', folded: true }] });
     expect(IdeaRequestUtil.rankPossibilities(['cost']).message).toBeUndefined();
+  });
+
+  test('asks nothing for a cluster that is that way already, which would leave an undo step without a change', () => {
+    expect(IdeaRequestUtil.fold(exampleCluster('money', false), false)).toBeNull();
+    expect(IdeaRequestUtil.fold(exampleCluster('money', true), true)).toBeNull();
   });
 });

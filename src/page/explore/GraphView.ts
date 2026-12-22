@@ -4,7 +4,7 @@ import { graphContent, nodeIdOfIdea } from './GraphContent.ts';
 import { GraphDrawing } from './GraphDrawing.ts';
 import { GraphLayout } from './GraphLayout.ts';
 import { GraphViewport, type NodeBox, type Size } from './GraphViewport.ts';
-import type { Point } from './layoutForces.ts';
+import type { LayoutGroup, Point } from './layoutForces.ts';
 import { followPointerDrag } from './PointerDrag.ts';
 
 const PIXELS_PER_WHEEL_LINE = 16;
@@ -24,6 +24,8 @@ interface GraphViewOptions {
   /** Balloons lie elsewhere on screen, because they moved or the view did. */
   onMoved(): void;
   onViewChange(followsFit: boolean): void;
+  /** Zoom folded or unfolded the clusters, so other balloons are on screen. */
+  onZoomFold(): void;
 }
 
 /** The live graph: shows a board, lets User drag, zoom and pan it, and tells what the pointer does to a balloon. */
@@ -79,9 +81,17 @@ export class GraphView {
     this.settleView();
   }
 
+  /** Goes to a cluster that only zoom folded, near enough to show its ideas. */
+  zoomToCluster(clusterId: string): void {
+    if (!this.viewport.showsOnlySubjects()) return;
+    this.viewport.followFit(clusterId);
+    this.foldWhenZoomedOut();
+    this.settleView();
+  }
+
   /** Puts the view where it belongs once the detail has opened or closed. */
   settleView(): void {
-    this.viewport.fit(this.layout.groups(), this.areaSize);
+    this.viewport.fit(this.followedGroups(this.layout.groups()), this.areaSize);
     this.announceView();
   }
 
@@ -138,10 +148,13 @@ export class GraphView {
     if (this.layout.hasBeenLaidOut()) element.classList.add('entering');
     followPointerDrag(element, {
       draggingClass: 'dragging',
-      onStart:       () => this.layout.startDragging(nodeId),
-      onDrag:        (event) => this.layout.dragTo(nodeId, this.viewport.pointInGraph(this.pointInArea(event))),
-      onEnd:         () => this.layout.letGo(nodeId),
-      onClick:       (event) => this.options.onClickNode(nodeId, event),
+      onStart:       () => {
+        this.viewport.letGoOfCluster();
+        this.layout.startDragging(nodeId);
+      },
+      onDrag:  (event) => this.layout.dragTo(nodeId, this.viewport.pointInGraph(this.pointInArea(event))),
+      onEnd:   () => this.layout.letGo(nodeId),
+      onClick: (event) => this.options.onClickNode(nodeId, event),
     });
   }
 
@@ -159,7 +172,15 @@ export class GraphView {
 
   /** Zoomed out by hand, every cluster folds into one balloon, so the overview shows the subjects. */
   private foldWhenZoomedOut(): void {
-    if (this.viewport.noticeZoomLevel() && this.lastBoard) this.update(this.lastBoard);
+    if (!this.viewport.noticeZoomLevel() || !this.lastBoard) return;
+    this.update(this.lastBoard);
+    this.options.onZoomFold();
+  }
+
+  private followedGroups(groups: LayoutGroup[]): LayoutGroup[] {
+    const clusterId = this.viewport.followedClusterId();
+
+    return clusterId === null ? groups : groups.filter(({ members }) => members[0]?.openClusterId === clusterId);
   }
 
   private announceView(): void {
@@ -195,7 +216,7 @@ export class GraphView {
   private draw(): void {
     const groups = this.layout.groups();
     // A view that jumped to its new fit would take the balloon away from under User's eyes.
-    this.viewport.fit(groups, this.areaSize, this.options.openDetail() ? GLIDE_SHARE_PER_STEP : 1);
+    this.viewport.fit(this.followedGroups(groups), this.areaSize, this.options.openDetail() ? GLIDE_SHARE_PER_STEP : 1);
     this.applyView();
     this.drawing.place(this.layout.boxes(), (edgeId) => this.layout.bendOf(edgeId), groups);
     this.options.onMoved();

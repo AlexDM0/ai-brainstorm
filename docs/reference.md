@@ -180,7 +180,9 @@ rename, `F` fold a cluster, on a cut Claude proposes, `D` accepts it and `V` kee
 on a list row restores it, `Z` undoes. Click selects and shows the idea's details, Shift-click selects a second, `G` merges
 the second into the first. Typing with no balloon under the pointer finds one. Balloons can be dragged.
 
-Drag the background to pan; scroll or pinch to zoom; `W` fits everything back in view. The holding lists sit folded in
+Drag the background to pan; scroll or pinch to zoom; `W` fits everything back in view. Zooming far out shows every cluster
+as one balloon, only on the page and not on the board; a click on one zooms in to its ideas. A possibility dragged onto
+another in the row takes its place. The holding lists sit folded in
 the top-right corner; click them or press `Q` to open them. The legend opens from the button beside them. `1` `2` `3`
 switch to Explore, Decide and Plan, or `1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started;
 in Decide, `Tab` types in Other.

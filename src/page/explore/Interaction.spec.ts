@@ -5,19 +5,26 @@ import { exampleBoard, exampleIdea, exampleLink } from './testing/ExampleBoard.t
 /** Keys act on what is hovered or selected, so nothing may stay so that a new board no longer has in that place. */
 
 describe('selectionAfterClick', () => {
+  const click = { isAdding: false, showsDetail: false };
+  const shiftClick = { ...click, isAdding: true };
+
   test('selects one, and lets go of it on the second click', () => {
-    expect(selectionAfterClick(['time'], 'cost', false)).toEqual(['cost']);
-    expect(selectionAfterClick(['cost'], 'cost', false)).toEqual([]);
+    expect(selectionAfterClick(['time'], 'cost', click)).toEqual(['cost']);
+    expect(selectionAfterClick(['cost'], 'cost', { ...click, showsDetail: true })).toEqual([]);
+  });
+
+  test('keeps the selected one when its details were closed, so that they open again', () => {
+    expect(selectionAfterClick(['cost'], 'cost', click)).toEqual(['cost']);
   });
 
   test('leaves one of two when that one is clicked', () => {
-    expect(selectionAfterClick(['time', 'cost'], 'cost', false)).toEqual(['cost']);
+    expect(selectionAfterClick(['time', 'cost'], 'cost', { ...click, showsDetail: true })).toEqual(['cost']);
   });
 
   test('adds up to two and then lets go of the oldest', () => {
-    expect(selectionAfterClick(['time'], 'cost', true)).toEqual(['time', 'cost']);
-    expect(selectionAfterClick(['time', 'cost'], 'reuse', true)).toEqual(['cost', 'reuse']);
-    expect(selectionAfterClick(['time', 'cost'], 'time', true)).toEqual(['cost']);
+    expect(selectionAfterClick(['time'], 'cost', shiftClick)).toEqual(['time', 'cost']);
+    expect(selectionAfterClick(['time', 'cost'], 'reuse', shiftClick)).toEqual(['cost', 'reuse']);
+    expect(selectionAfterClick(['time', 'cost'], 'time', shiftClick)).toEqual(['cost']);
   });
 });
 
@@ -52,6 +59,14 @@ describe('interactionOn', () => {
     const placed = interactionOn(exampleBoard({ ideas: swapped }), touched, (idea) => (idea.place === 'board' ? idea.id : null));
 
     expect(placed).toEqual({ ...untouchedInteraction(), selectedNodeIds: ['time'], isRenaming: true });
+  });
+
+  test('asks about a cut with the ideas that build on it now', () => {
+    const asking = { ...untouchedInteraction(), pendingCut: { ideaId: 'cost', to: 'parked' as const, dependentIds: ['time'] } };
+    const dependentsWith = (links: ReturnType<typeof exampleLink>[]) => interactionOn(exampleBoard({ ideas: [...ideas, exampleIdea('reuse')], links }), asking, ({ id }) => id).pendingCut?.dependentIds;
+
+    expect(dependentsWith([exampleLink('time', 'buildsOn', 'cost'), exampleLink('reuse', 'buildsOn', 'cost')])).toEqual(['time', 'reuse']);
+    expect(dependentsWith([])).toEqual([]);
   });
 
   test('lets go of a balloon that went into a folded cluster, and keeps the cluster itself', () => {

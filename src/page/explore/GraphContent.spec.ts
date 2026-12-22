@@ -38,8 +38,11 @@ describe('graphContent', () => {
     expect(openClusterLabels.size).toBe(0);
   });
 
-  test('folds every cluster for the overview', () => {
-    expect([...graphContent(clustered, true).balloons.keys()]).toEqual(['outcomes', 'cluster:cost']);
+  test('folds every cluster for the overview, and leaves no outline', () => {
+    const { balloons, openClusterLabels } = graphContent(clustered, true);
+
+    expect([...balloons.keys()]).toEqual(['outcomes', 'cluster:cost']);
+    expect(openClusterLabels.size).toBe(0);
   });
 
   test('shows no balloon for a folded cluster without ideas on the board', () => {

@@ -5,7 +5,7 @@ interface RenameFieldOptions {
   onCancel(): void;
 }
 
-/** Replaces the label in a balloon with a field; Enter commits, Escape or leaving the field cancels. */
+/** Replaces the label in a balloon with a field; Enter commits, Escape or leaving the field for another part of the page cancels. */
 export function openRenameField(balloon: HTMLElement, { onCommit, onCancel }: RenameFieldOptions): boolean {
   const label = balloon.querySelector('.balloon-label');
 
@@ -38,7 +38,10 @@ export function openRenameField(balloon: HTMLElement, { onCommit, onCancel }: Re
 
     if (event.key === 'Escape') finish(false);
   });
-  field.addEventListener('blur', () => finish(false));
+  field.addEventListener('blur', () => {
+    // When User goes to another window, the field stays the active one of this page.
+    if (document.activeElement !== field) finish(false);
+  });
   field.addEventListener('pointerdown', (event) => event.stopPropagation());
   label.replaceWith(field);
   balloon.classList.add('renaming');

@@ -75,9 +75,10 @@ export class ExploreView {
       openDetail:        options.openDetail,
       onClickNode:       (nodeId, event) => this.clickNode(nodeId, event.shiftKey),
       onClickBackground: () => this.clearSelection(),
-      onFoldCluster:     (clusterId) => this.request(IdeaRequestUtil.fold(clusterId, true)),
+      onFoldCluster:     (clusterId) => this.fold(clusterId, true),
       onMoved:           () => this.overlays.position(),
       onViewChange:      (followsFit) => this.zoomControls.showFit(followsFit),
+      onZoomFold:        () => this.takeZoomFold(),
     });
     this.overlays = new OverlayLayer({
       layer:   partOf(container, '#overlay-layer'),
@@ -113,7 +114,7 @@ export class ExploreView {
   receive(board: Board): void {
     if (this.board) this.recentChanges.note(this.board, board);
     this.board = board;
-    this.interaction = interactionOn(board, this.interaction, (idea) => this.graph.nodeIdOfIdea(idea, board));
+    this.letGoOfWhatLeft(board);
 
     if (board.phase !== 'explore' && this.findBox.isOpen()) this.findBox.close();
     this.render();
@@ -160,6 +161,17 @@ export class ExploreView {
   }
 
   // ——— Rendering ———
+
+  private takeZoomFold(): void {
+    if (!this.board) return;
+    this.letGoOfWhatLeft(this.board);
+    this.findBox.refresh();
+    this.renderInteraction();
+  }
+
+  private letGoOfWhatLeft(board: Board): void {
+    this.interaction = interactionOn(board, this.interaction, (idea) => this.graph.nodeIdOfIdea(idea, board));
+  }
 
   private renderInteraction(): void {
     this.renderDecorations();
@@ -208,11 +220,12 @@ export class ExploreView {
   }
 
   private addCutNotice(): void {
+    const { board } = this;
     const { pendingCut } = this.interaction;
     const idea = this.ideaById(pendingCut?.ideaId ?? null);
 
-    if (!pendingCut || !idea) return;
-    this.overlays.addAt(idea.id, 'popover', cutNotice({
+    if (!board || !pendingCut || !idea) return;
+    this.overlays.addAt(this.graph.nodeIdOfIdea(idea, board) ?? idea.id, 'popover', cutNotice({
       idea,
       to:         pendingCut.to,
       dependents: pendingCut.dependentIds.flatMap((ideaId) => this.ideaById(ideaId) ?? []),
@@ -258,8 +271,9 @@ export class ExploreView {
 
     if (researchId !== null) return this.options.showResearch(researchId);
 
-    if (clusterId !== null) return this.request(IdeaRequestUtil.fold(clusterId, false));
-    this.interaction.selectedNodeIds = selectionAfterClick(this.interaction.selectedNodeIds, nodeId, isAdding);
+    if (clusterId !== null) return this.fold(clusterId, false);
+    const showsDetail = this.options.openDetail()?.ideaId === nodeId;
+    this.interaction.selectedNodeIds = selectionAfterClick(this.interaction.selectedNodeIds, nodeId, { isAdding, showsDetail });
 
     const [selectedId] = this.interaction.selectedNodeIds;
 
@@ -303,7 +317,7 @@ export class ExploreView {
       case 'remove': return this.remove(command.idea);
       case 'togglePin': return this.request(IdeaRequestUtil.togglePin(command.idea));
       case 'rename': return this.rename(command.idea);
-      case 'fold': return this.request(IdeaRequestUtil.fold(command.clusterId, command.folded));
+      case 'fold': return this.fold(command.clusterId, command.folded);
       case 'merge': return this.mergeNodes(command.nodeIds);
       case 'find': return this.findBox.open(command.firstCharacter);
     }
@@ -311,6 +325,18 @@ export class ExploreView {
 
   private request({ actions, message }: BoardRequest): void {
     this.options.act(actions, message);
+  }
+
+  /** A cluster can be folded on the board, by zoom alone, or by both. */
+  private fold(clusterId: string, folded: boolean): void {
+    const cluster = this.board?.clusters.find(({ id }) => id === clusterId);
+
+    if (!cluster) return;
+
+    if (!folded) this.graph.zoomToCluster(clusterId);
+    const request = IdeaRequestUtil.fold(cluster, folded);
+
+    if (request) this.request(request);
   }
 
   /** Asks first when other ideas on the board build on this one. */

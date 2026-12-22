@@ -1,4 +1,4 @@
-import type { Action, HoldingPlace, Idea } from '../../../shared/board.ts';
+import type { Action, Cluster, HoldingPlace, Idea } from '../../../shared/board.ts';
 
 /** What to ask of the board, and what to tell User once it is done. */
 export interface BoardRequest {
@@ -44,8 +44,9 @@ function merge(keep: Idea, absorb: Idea): BoardRequest {
   return { actions: [{ type: 'merge', keep: keep.id, absorb: absorb.id }], message: `${absorb.label} merged into ${keep.label}` };
 }
 
-function fold(clusterId: string, folded: boolean): BoardRequest {
-  return { actions: [{ type: 'foldCluster', cluster: clusterId, folded }] };
+/** Null when the cluster is that way already: a request that changes nothing would still take an undo step. */
+function fold(cluster: Cluster, folded: boolean): BoardRequest | null {
+  return cluster.folded === folded ? null : { actions: [{ type: 'foldCluster', cluster: cluster.id, folded }] };
 }
 
 function rankPossibilities(ideaIds: string[]): BoardRequest {

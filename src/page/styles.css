@@ -584,6 +584,7 @@ body[data-phase="decide"] .legend { display: none; }
 .arrival .rank { font: 600 10px/1 var(--font-mono); opacity: 0.6; }
 .arrival.dragging { opacity: 0.4; }
 .arrival.drop-target { box-shadow: -3px 0 0 var(--ink); }
+.arrival.drop-target.drop-after { box-shadow: 3px 0 0 var(--ink); }
 
 /* A balloon's detail area */
 .detail-panel.on-left { left: 24px; right: auto; }

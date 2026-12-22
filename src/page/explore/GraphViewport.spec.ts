@@ -7,6 +7,10 @@ const area = { width: 1000, height: 500 };
 const wide = [{ left: 0, right: 1904, top: 0, bottom: 100 }];
 const small = [{ left: 100, right: 300, top: 100, bottom: 200 }];
 
+function scaleOf(viewport: GraphViewport): number {
+  return viewport.boxInArea({ x: 0, y: 0, width: 1, height: 1 }).width;
+}
+
 describe('GraphViewport', () => {
   test('zooms out to fit, with a margin, and centres', () => {
     const viewport = new GraphViewport();
@@ -95,6 +99,61 @@ describe('GraphViewport', () => {
     expect(noticeAt(0.8)).toEqual([true, true]);
     expect(noticeAt(1.25)).toEqual([false, true]);
     expect(noticeAt(1.25)).toEqual([true, false]);
+  });
+
+  test('never folds while zooming in from a fit that is far out, and folds once User zooms out', () => {
+    const viewport = new GraphViewport();
+    viewport.fit([{ left: 0, right: 2975, top: 0, bottom: 100 }], area);
+    expect(scaleOf(viewport)).toBeCloseTo(0.32);
+
+    const noticeAt = (factor: number) => {
+      viewport.zoomAround(factor, { x: 0, y: 0 });
+
+      return [viewport.noticeZoomLevel(), viewport.showsOnlySubjects()];
+    };
+
+    expect(noticeAt(1.25)).toEqual([false, false]);
+    expect(noticeAt(1)).toEqual([false, false]);
+    expect(noticeAt(0.8)).toEqual([true, true]);
+    expect(noticeAt(1.25)).toEqual([false, true]);
+  });
+
+  test('never zooms in to zoom out from a fit below the usual minimum', () => {
+    const viewport = new GraphViewport();
+    viewport.fit([{ left: 0, right: 9520, top: 0, bottom: 100 }], area);
+    const fitted = viewport.cssTransform();
+    expect(scaleOf(viewport)).toBeCloseTo(0.1);
+
+    viewport.zoomAround(0.8, { x: 0, y: 0 });
+    expect(viewport.cssTransform()).toBe(fitted);
+
+    viewport.zoomAround(1.25, { x: 0, y: 0 });
+    expect(scaleOf(viewport)).toBeCloseTo(0.125);
+  });
+
+  test('shows the ideas again when it goes to one cluster, which is not the fit of everything', () => {
+    const viewport = new GraphViewport();
+    viewport.zoomAround(0.3, { x: 0, y: 0 });
+    viewport.noticeZoomLevel();
+    viewport.followFit('cost');
+
+    expect([viewport.noticeZoomLevel(), viewport.showsOnlySubjects()]).toEqual([true, false]);
+    expect([viewport.followsFit(), viewport.followedClusterId()]).toEqual([false, 'cost']);
+
+    viewport.fit(small, area);
+    expect(viewport.cssTransform()).toBe('translate(300px, 100px) scale(1)');
+  });
+
+  test('stays still once User drags a balloon of the cluster it went to, and goes on fitting everything', () => {
+    const viewport = new GraphViewport();
+    viewport.followFit('cost');
+    viewport.letGoOfCluster();
+    viewport.fit(wide, area);
+    expect(viewport.cssTransform()).toBe('translate(0px, 0px) scale(1)');
+
+    viewport.followFit();
+    viewport.letGoOfCluster();
+    expect(viewport.followsFit()).toBe(true);
   });
 
   test('shows the ideas again when it fits, however far out that is', () => {
