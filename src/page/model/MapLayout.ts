@@ -1,4 +1,4 @@
-import type { ParsedSketch, Token } from '../../lib/model-language/ModelLanguageInterface.ts';
+import type { Model, ParsedSketch, Token } from '../../lib/model-language/ModelLanguageInterface.ts';
 
 /** A model of another sketch that refers to `target`, a model in the sketch on the map. */
 export interface MapGuest {
@@ -76,13 +76,26 @@ export function layoutMap(parsed: ParsedSketch, guests: MapGuest[]): MapLayout {
 function modelCards({ models, lines }: ParsedSketch): Map<string, MapCard> {
   const cardByKey = new Map<string, MapCard>();
 
-  for (const { name, line, endLine } of models) {
+  for (const [index, model] of models.entries()) {
+    const { name, line } = model;
     const key = cardByKey.has(name) ? `${name} ${cardByKey.size}` : name;
 
-    cardByKey.set(key, createCard({ key, name, lines: lines.slice(line, endLine + 1), firstLine: line, guest: null }));
+    cardByKey.set(key, createCard({ key, name, lines: linesOfModel(model, models[index - 1], models[index + 1], lines), firstLine: line, guest: null }));
   }
 
   return cardByKey;
+}
+
+/** Whole lines, cut only where a model shares one with the model before or after it. */
+function linesOfModel({ line, start, endLine }: Model, previous: Model | undefined, next: Model | undefined, lines: Token[][]): Token[][] {
+  const from = previous?.endLine === line ? start : 0;
+  const to = next?.line === endLine ? next.start : Infinity;
+
+  return lines.slice(line, endLine + 1).map((tokens, row) => {
+    const own = tokens.filter((token) => (row > 0 || token.start >= from) && (line + row < endLine || token.start < to));
+
+    return to !== Infinity && line + row === endLine && own.at(-1)?.kind === 'space' ? own.slice(0, -1) : own;
+  });
 }
 
 function createCard(card: Pick<MapCard, 'key' | 'name' | 'lines' | 'firstLine' | 'guest'>): MapCard {

@@ -96,4 +96,13 @@ describe('layoutMap', () => {
     expectSoundLayout(layout);
     expect(layout.cards).toHaveLength(2);
   });
+
+  test('gives models that share a line a card with their own part of it', () => {
+    const layout = layoutMap(parseSketch('  interface Run { used: Lesson } interface Lesson { by: Stage } // both\ninterface Stage {\n  a: string\n} type Id = string'), []);
+    const textsOf = ({ lines }: MapCard) => lines.map((tokens) => tokens.map(({ text }) => text).join(''));
+
+    expectSoundLayout(layout);
+    expect(layout.cards.map(textsOf)).toEqual([['  interface Run { used: Lesson }'], ['interface Lesson { by: Stage } // both'], ['interface Stage {', '  a: string', '}'], ['type Id = string']]);
+    expect(layout.paths).toHaveLength(2);
+  });
 });
