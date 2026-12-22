@@ -1,4 +1,4 @@
-import { attributeIsAllowed, elementIsAllowed } from './IllustrationRules.ts';
+import { attributeIsAllowed, elementIsAllowed, withIllustrationAsRoot } from './IllustrationRules.ts';
 import { htmlElement } from './markup.ts';
 
 /** A decision's mock-up, with only what the rules allow. */
@@ -38,7 +38,7 @@ function keepAllowedParts(element: Element): void {
 /** The parsed rules are written out again, so a stray brace cannot end the scope early. */
 function stylesOfTheIllustrationOnly(styles: string): string {
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(styles);
+  sheet.replaceSync(withIllustrationAsRoot(styles));
   const rules = [...sheet.cssRules].flatMap((rule) => (ruleStaysInScope(rule) ? [rule.cssText] : []));
 
   return `@scope (.illustration-content) { ${rules.join('\n')} }`;

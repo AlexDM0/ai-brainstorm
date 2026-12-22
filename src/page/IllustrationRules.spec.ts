@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { attributeIsAllowed, elementIsAllowed } from './IllustrationRules.ts';
+import { attributeIsAllowed, elementIsAllowed, withIllustrationAsRoot } from './IllustrationRules.ts';
 
 /** The rules fail closed: what matters is that a normal mock-up needs nothing that is missing here, and that no way to run a script is on the lists. */
 
@@ -50,5 +50,15 @@ describe('attributeIsAllowed', () => {
   test('keeps an ordinary link and picture', () => {
     expect(attributeIsAllowed('a', 'href', 'https://example.org')).toBe(true);
     expect(attributeIsAllowed('image', 'href', 'data:image/png;base64,AAAA')).toBe(true);
+  });
+});
+
+describe('withIllustrationAsRoot', () => {
+  test('gives what a mock-up sets on the root of the document to the mock-up', () => {
+    expect(withIllustrationAsRoot(':root { --accent: red; } :ROOT .panel { fill: var(--accent); }')).toBe(':scope { --accent: red; } :scope .panel { fill: var(--accent); }');
+  });
+
+  test('leaves a longer name that starts the same way', () => {
+    expect(withIllustrationAsRoot('.a:root-part { fill: red; }')).toBe('.a:root-part { fill: red; }');
   });
 });

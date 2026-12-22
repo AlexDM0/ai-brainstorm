@@ -51,6 +51,11 @@ export function attributeIsAllowed(elementName: string, attributeName: string, v
   return ADDRESS_ATTRIBUTES.has(name) ? addressIsAllowed(elementName.toLowerCase(), value) : ATTRIBUTES.has(name) || name.startsWith('aria-');
 }
 
+/** The root of the document is outside the scope of the mock-up's styles, so its variables would reach nothing. */
+export function withIllustrationAsRoot(styles: string): string {
+  return styles.replace(/:root(?![\w-])/gi, ':scope');
+}
+
 /** Outside links and images, an address may only name another part of the drawing. */
 function addressIsAllowed(elementName: string, address: string): boolean {
   if (elementName === 'a') return AddressUtil.isSafeLink(address);
