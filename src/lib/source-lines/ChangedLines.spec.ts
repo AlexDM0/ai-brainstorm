@@ -128,4 +128,20 @@ describe('changedLines', () => {
       nestingOf.mockRestore();
     }
   });
+
+  test.each([['added', 0], ['removed', 1]] as const)('counts the brackets of a model for each run in it, not those of the whole source, for lines that were %s', (side, sourceIndex) => {
+    const sourceWith = (fields: string[]) => Array.from({ length: 40 }, (_, model) => [`interface Model${model} {`, ...fields, '}', '']).flat().join('\n');
+    const plain = sourceWith(['  id: string', '  name: string']);
+    const wrapped = sourceWith(['  options: {', '  id: string', '  }', '  rest: {', '  name: string', '  }']);
+    const nestingOf = spyOn(NestingUtil, 'nestingOf');
+
+    try {
+      const changes = sourceIndex === 0 ? changedLines(plain, wrapped) : changedLines(wrapped, plain);
+
+      expect(changes[side]).toHaveLength(160);
+      expect(nestingOf.mock.calls.length).toBeLessThan(50 * changes[side].length);
+    } finally {
+      nestingOf.mockRestore();
+    }
+  });
 });

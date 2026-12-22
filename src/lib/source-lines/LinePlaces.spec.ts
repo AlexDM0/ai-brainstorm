@@ -64,6 +64,27 @@ describe('placeOfRemovedLine', () => {
     expect(reads).toBeLessThan(20 * lines.length);
   });
 
+  test('takes only a quick look at each place when the model of the line is gone and an index of the source is given', () => {
+    let reads = 0;
+
+    const lines = Array.from({ length: 100 }, (_, model) => [`interface Model${model} {`, '  id: string', '  key: string', '}', '']).flat().map((text) => ({
+      get text() {
+        reads++;
+
+        return text;
+      },
+      changed: false,
+    }));
+
+    const line = { text: '  user: string', before: ['interface Gone {', '  id: string', '  text: string'] };
+    const index = new SourceIndex(lines);
+
+    expect(index.models).toHaveLength(100);
+    reads = 0;
+    expect(placeOfRemovedLine(lines, line, -1, undefined, index)).toBeNull();
+    expect(reads).toBeLessThanOrEqual(2 * lines.length);
+  });
+
   test('gives the index right below the context', () => {
     expect(placeOfRemovedLine(TWINS, { text: 'x', before: ['a'] }, -1)).toBe(1);
   });

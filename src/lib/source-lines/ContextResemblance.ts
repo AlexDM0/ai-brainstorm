@@ -1,7 +1,7 @@
 import type { ChangedLine, SourceLine } from './@types/SourceLineTypes.ts';
 import { declaredName } from './DeclaredName.ts';
 import { type ContextLine, type LinesAbove, START_OF_SOURCE } from './LinesAbove.ts';
-import { modelAround, modelBlocks } from './ModelBlocks.ts';
+import { type ModelBlock, modelAround, modelBlocks } from './ModelBlocks.ts';
 import { type Nesting, NestingUtil } from './utils/NestingUtil.ts';
 
 /** Fewer lines than this in a context means that the source starts right above them. */
@@ -52,18 +52,25 @@ export function contextOf(line: ChangedLine): LineContext {
 
 /** All lines of the context are right above the place, with nothing between: no other place can resemble it more. */
 export function isRightBelowContext({ before }: ChangedLine, lines: readonly SourceLine[], place: number): boolean {
-  let above = place - 1;
+  const above = placeAbove(before, lines, place);
 
-  for (let i = before.length - 1; i >= 0; i--) {
-    while (lines[above]?.changed) above--;
+  return above !== null && (before.length >= USUAL_CONTEXT_LINES || above < 0);
+}
 
-    if (lines[above]?.text !== before[i]) return false;
-    above--;
-  }
+/**
+ * The places that contextResemblanceOf can take. When the model of the context is gone from the source, only a model with another name and
+ * the same lines right above the place can be it, and that is a quick look.
+ */
+export function placesThatCanResemble({ line, nearestFirst, isInModel }: LineContext, lines: readonly SourceLine[], places: number[], models: readonly ModelBlock[]): number[] {
+  const linesInModel = nearestFirst.findIndex(({ isDeclaration }) => isDeclaration);
+  const modelName = nameIn(nearestFirst[linesInModel]?.contextLine);
 
-  while (lines[above]?.changed) above--;
+  if (!isInModel || models.some(({ name }) => name === modelName)) return places;
 
-  return before.length >= USUAL_CONTEXT_LINES || above < 0;
+  if (nearestFirst.slice(0, linesInModel).filter(({ weight }) => weight === LINE_WEIGHT).length < REQUIRED_LINES_IN_RENAMED_MODEL) return [];
+  const ownLines = line.before.slice(-linesInModel);
+
+  return places.filter((place) => placeAbove(ownLines, lines, place) !== null);
 }
 
 /**
@@ -124,6 +131,22 @@ export function contextResemblanceOf({ line, nearestFirst, isInModel }: LineCont
   if (isAdded && !isInModel && missesDeclaration && sharedLines < REQUIRED_LINES_IN_RENAMED_MODEL) return null;
 
   return anchored && (ownModelIsFound || score > total * SHARE_TO_EXCEED) ? score : null;
+}
+
+/** The first place above all `texts` and the changed lines there, when they are right above `place` with nothing else between; -1 is the start of the source. */
+function placeAbove(texts: readonly string[], lines: readonly SourceLine[], place: number): number | null {
+  let above = place - 1;
+
+  for (let i = texts.length - 1; i >= 0; i--) {
+    while (lines[above]?.changed) above--;
+
+    if (lines[above]?.text !== texts[i]) return null;
+    above--;
+  }
+
+  while (lines[above]?.changed) above--;
+
+  return above;
 }
 
 function nameIn(line: ContextLine | undefined): string | null {

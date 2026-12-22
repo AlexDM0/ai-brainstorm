@@ -4,6 +4,7 @@ import { placeOfAddedLine, placeOfRemovedLine } from './LinePlaces.ts';
 import { unchangedLines } from './UnchangedLines.ts';
 import { hasOnlyWholeModels, type LineRange, modelAround, modelBlocks } from './ModelBlocks.ts';
 import { type ModelPair, pairedModels } from './PairedModels.ts';
+import { SourceIndex } from './SourceIndex.ts';
 import { SourceLineUtil } from './utils/SourceLineUtil.ts';
 
 /** Neighbouring lines that changed together, below the same unchanged line. */
@@ -26,8 +27,8 @@ export function changedLines(before: string, after: string): LineChanges {
   const afterLines = after.split('\n');
   const pairs = unchangedLines(beforeLines, afterLines);
   const unchanged = pairs.map(([, afterIndex]) => afterLines[afterIndex] ?? '');
-  const linesToMark = SourceLineUtil.toSourceLines(afterLines);
-  const linesToFill = SourceLineUtil.toSourceLines(unchanged);
+  const sourceToMark = new SourceIndex(SourceLineUtil.toSourceLines(afterLines));
+  const sourceToFill = new SourceIndex(SourceLineUtil.toSourceLines(unchanged));
   const modelsWithNewFirstLine = pairsWithNewFirstLine(beforeLines, afterLines);
 
   return {
@@ -35,17 +36,17 @@ export function changedLines(before: string, after: string): LineChanges {
       changedRuns(afterLines, pairs.map(([, afterIndex]) => afterIndex)),
       modelsWithNewFirstLine.map(([before, after]) => ({ ...after, names: [before.name, after.name] })),
       unchanged,
-      linesToMark,
-      placeOfAddedLine,
-      ({ start, texts }) => linesToMark.splice(start, texts.length, ...markedLines(texts)),
+      sourceToMark,
+      (source, line, after) => placeOfAddedLine(source.lines, line, after, source),
+      ({ start, texts }) => sourceToMark.lines.splice(start, texts.length, ...markedLines(texts)),
     ),
     removed: describeRuns(
       changedRuns(beforeLines, pairs.map(([beforeIndex]) => beforeIndex)),
       modelsWithNewFirstLine.map(([before, after]) => ({ ...before, names: [before.name, after.name] })),
       unchanged,
-      linesToFill,
-      placeOfRemovedLine,
-      ({ start, texts }) => linesToFill.splice(start, 0, ...markedLines(texts)),
+      sourceToFill,
+      (source, line, after) => placeOfRemovedLine(source.lines, line, after, undefined, source),
+      ({ start, texts }) => sourceToFill.putIn(start, markedLines(texts)),
     ),
   };
 }
@@ -79,8 +80,8 @@ function describeRuns(
   runs: ChangedRun[],
   modelsWithNewFirstLine: ModelWithNewFirstLine[],
   unchanged: string[],
-  lines: SourceLine[],
-  placeOf: (lines: SourceLine[], line: ChangedLine, after: number) => number | null,
+  source: SourceIndex,
+  placeOf: (source: SourceIndex, line: ChangedLine, after: number) => number | null,
   apply: (run: ChangedRun) => void,
 ): ChangedLine[] {
   const described: ChangedLine[] = [];
@@ -101,12 +102,12 @@ function describeRuns(
     let contextLines = Math.max(USUAL_CONTEXT_LINES, ownModel ? run.unchangedAbove - ownModel.start : 0);
     let line = describeWith(contextLines);
 
-    if (modelAbove && placeOf(withoutModelAround(lines, run.start), line, -1) !== null) {
+    if (modelAbove && placeOf(withoutModelAround(source, run.start), line, -1) !== null) {
       contextLines = Math.max(contextLines, run.unchangedAbove - modelAbove.start);
       line = describeWith(contextLines);
     }
 
-    while (contextLines < run.unchangedAbove && (SourceLineUtil.hasSameContext(line, described.at(-1)) || placeOf(lines, line, endOfPrevious) !== run.start)) {
+    while (contextLines < run.unchangedAbove && (SourceLineUtil.hasSameContext(line, described.at(-1)) || placeOf(source, line, endOfPrevious) !== run.start)) {
       contextLines *= 2;
       line = describeWith(contextLines);
     }
@@ -119,10 +120,10 @@ function describeRuns(
   return described;
 }
 
-function withoutModelAround(lines: SourceLine[], place: number): SourceLine[] {
-  const model = modelAround(modelBlocks(lines.map(({ text }) => text)), place);
+function withoutModelAround(source: SourceIndex, place: number): SourceIndex {
+  const model = modelAround(source.models, place);
 
-  return model ? [...lines.slice(0, model.start), ...lines.slice(model.end)] : lines;
+  return model ? source.without(model) : source;
 }
 
 function markedLines(texts: string[]): SourceLine[] {
