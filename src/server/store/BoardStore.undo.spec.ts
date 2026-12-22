@@ -3,6 +3,7 @@ import { createSeededRandom } from '../../lib/source-lines/testing/SeededRandom.
 import { type Action, type Author, type Board, possibilitiesLimit } from '../../shared/board.ts';
 import { ScratchBoard } from '../testing/ScratchBoard.ts';
 import { BoardActionError } from '../transaction/BoardActionError.ts';
+import { EntityUtil } from '../transaction/utils/EntityUtil.ts';
 
 /**
  * Random actions of both sides mixed with undo, on few names so that they meet often. After each step the board must hold
@@ -112,7 +113,7 @@ function labelsTouchedLast(board: Board): string[] {
   return labels.length > 0 ? labels : LABELS;
 }
 
-const idsOn = (board: Board) => board.ideas.map((idea) => idea.id);
+const idsOn = (board: Board) => (['idea', 'link', 'cluster', 'decision'] as const).flatMap((kind) => EntityUtil.listOf(board, kind).map(({ id }) => EntityUtil.keyOf(kind, id)));
 
 test('the board holds together after each step, and the work of Claude stays', () => {
   let undoCount = 0;
@@ -163,7 +164,7 @@ test('the board holds together after each step, and the work of Claude stays', (
       for (const id of idsOn(before)) {
         if (idsOn(after).includes(id)) continue;
         addedByClaude.delete(id);
-        reasonsByClaude.delete(id);
+        reasonsByClaude.delete(EntityUtil.kindAndIdOf(id)[1]);
 
         if (!isUndo && actor === 'claude') takenAwayByClaude.add(id);
       }
