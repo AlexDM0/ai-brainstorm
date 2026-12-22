@@ -176,6 +176,13 @@ describe('mergeSources', () => {
       expect(mergeSources(base, moved, withUser)).toBe(expected);
       expect(mergeSources(base, withUser, moved)).toBe(expected);
     });
+
+    test.each([
+      ['moved it', (typed: string) => `${typed}\n\n${run}\n\n${goal}`],
+      ['deleted it', () => `${run}\n\n${goal}`],
+    ])('keeps what mine typed in it beside a bracket too many when theirs %s', (_, theirsWith) => {
+      expect(mergeSources(base, base.replace(stage ?? '', 'interface Stage {\n  id: string\n  user: string}\n}'), theirsWith(stage ?? ''))).toContain('  user: string}');
+    });
   });
 
   test.each([['one field','  id: string\n'], ['no field', '']])('adds a field to a model with %s that the other side only renamed', (_, field) => {

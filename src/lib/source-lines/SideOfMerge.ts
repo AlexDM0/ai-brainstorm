@@ -1,5 +1,6 @@
 import type { LineEdit } from './@types/LineEditTypes.ts';
 import { type AlignedSection, alignedSections } from './AlignedSections.ts';
+import { linesWithEdits } from './LinesWithEdits.ts';
 import { type ModelBlock, modelBlocks, withSurroundings } from './ModelBlocks.ts';
 
 /** A model of the base that one side took from its place and put in again elsewhere: `block` tells where in the lines of `insertion`. */
@@ -41,7 +42,7 @@ export class SideOfMerge {
 
     if (moved) return moved.insertion.lines.slice(moved.block.start, moved.block.end);
 
-    return this.deletionOf(model) ? null : this.baseLines.slice(model.start, model.end);
+    return this.deletionOf(model) ? null : linesWithEdits(this.baseLines, this.editsIn(model), model);
   }
 
   /** Cuts each deletion at the models in it, so that one of them can stay without the others. */
@@ -72,8 +73,8 @@ export class SideOfMerge {
     });
   }
 
-  hasEditsIn(model: ModelBlock): boolean {
-    return this.currentEdits.some((edit) => isEditIn(model, edit));
+  editsIn(model: ModelBlock): LineEdit[] {
+    return this.currentEdits.filter((edit) => isEditIn(model, edit));
   }
 
   dropEditsIn(model: ModelBlock): void {

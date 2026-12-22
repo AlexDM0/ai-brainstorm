@@ -64,10 +64,17 @@ describe('SideOfMerge', () => {
     expect(side.linesOf(movedModel)).toBeNull();
   });
 
+  test('tells the lines of a model with a bracket too many', () => {
+    const key = '  key: string}';
+    const side = new SideOfMerge(BASE, [...BASE.slice(0, 2), key, ...BASE.slice(2)], () => [{ start: 2, end: 2, lines: [key], modelStart: null }]);
+
+    expect(side.linesOf(run)).toEqual([...RUN.slice(0, 2), key, ...RUN.slice(2)]);
+  });
+
   test('drops only the edits in the model', () => {
     const side = sideWith([...RUN.slice(0, 2), '  key: string', '}', '', ...NOTE, '', ...GOAL.slice(0, 1), '}']);
     side.dropEditsIn(run);
 
-    expect([side.hasEditsIn(run), side.hasEditsIn(goal)]).toEqual([false, true]);
+    expect([side.editsIn(run).length, side.editsIn(goal).length]).toEqual([0, 1]);
   });
 });

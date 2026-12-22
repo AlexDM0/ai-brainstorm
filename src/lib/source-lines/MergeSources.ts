@@ -2,6 +2,7 @@ import type { LineEdit } from './@types/LineEditTypes.ts';
 import type { AlignedSection } from './AlignedSections.ts';
 import { commonLines } from './CommonLines.ts';
 import { declaredName } from './DeclaredName.ts';
+import { linesWithEdits } from './LinesWithEdits.ts';
 import { type ModelBlock, modelBlocks } from './ModelBlocks.ts';
 import { SideOfMerge } from './SideOfMerge.ts';
 
@@ -26,23 +27,21 @@ export function mergeSources(base: string, mine: string, theirs: string, options
   if (!base.trim() && mine.trim() && theirs.trim()) return `${mine.trimEnd()}\n\n${theirs.trimStart()}`;
 
   const baseLines = base.split('\n');
-  const mySide = sideOfMerge(baseLines, mine.split('\n'));
-  const theirSide = sideOfMerge(baseLines, theirs.split('\n'));
+  const [myLines, theirLines] = [mine.split('\n'), theirs.split('\n')];
+  const mySide = sideOfMerge(baseLines, myLines);
+  const theirSide = sideOfMerge(baseLines, theirLines);
   settleModels(baseLines, mySide, theirSide, options);
+
+  return linesWithEdits(baseLines, compatibleEdits(mySide.edits, theirSide.edits)).join('\n');
+}
+
+function compatibleEdits(mine: readonly LineEdit[], theirs: readonly LineEdit[]): LineEdit[] {
   // Only mine is split by line: their edit has to stay whole, or a model gets deleted around something that mine added to it.
-  const allMyEdits = mySide.edits.flatMap(splitByLine);
-  const theirEdits = theirSide.edits.filter((theirEdit) => !allMyEdits.some((myEdit) => overlap(myEdit, theirEdit) || beginsWithInsertion(myEdit, theirEdit)));
+  const allMyEdits = mine.flatMap(splitByLine);
+  const theirEdits = theirs.filter((theirEdit) => !allMyEdits.some((myEdit) => overlap(myEdit, theirEdit) || beginsWithInsertion(myEdit, theirEdit)));
   const myEdits = allMyEdits.filter((myEdit) => !theirEdits.some((theirEdit) => beginsWithInsertion(theirEdit, myEdit)));
-  const merged: string[] = [];
-  let position = 0;
 
-  // The sort is stable: at one spot an insertion comes before a replacement, the end of an unclosed model before what follows it, and mine before theirs.
-  for (const { start, end, lines } of [...myEdits, ...theirEdits].sort((a, b) => a.start - b.start || a.end - b.end || Number(b.modelStart !== null) - Number(a.modelStart !== null))) {
-    merged.push(...baseLines.slice(position, start), ...lines);
-    position = end;
-  }
-
-  return [...merged, ...baseLines.slice(position)].join('\n');
+  return [...myEdits, ...theirEdits];
 }
 
 /** Decides for each model that a side deleted or moved if it stays, where, and with what in it. Without this, its new lines would end up outside a model. */
@@ -59,7 +58,7 @@ function settleModels(baseLines: string[], mySide: SideOfMerge, theirSide: SideO
 
     if (!myLines || !theirLines) {
       const [deletingSide, otherSide, otherLines] = myLines ? [theirSide, mySide, myLines] : [mySide, theirSide, theirLines];
-      const isChanged = otherLines !== null && (otherLines.join('\n') !== linesInBase(model) || otherSide.hasEditsIn(model));
+      const isChanged = otherLines !== null && otherLines.join('\n') !== linesInBase(model);
       const stays = isChanged && (deletingSide === theirSide || deletedByMine === 'staysWhenChanged');
 
       if (!stays) {
