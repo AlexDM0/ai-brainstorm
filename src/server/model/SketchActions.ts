@@ -99,7 +99,7 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
       const givenSource = sourceText(action.source);
       requireKnownRevision(transaction, action.basedOn);
       // A sketch keeps its revision until the request commits, so one request can change it twice from the same revision.
-      const source = action.basedOn >=sketch.revision ? givenSource : mergedEdit(transaction, sketch, givenSource, action.basedOn, action.follows);
+      const source = action.basedOn >= sketch.revision ? givenSource : mergedEdit(transaction, sketch, givenSource, action.basedOn, action.follows);
 
       if (action.editId !== undefined) {
         const editId = filledText(action.editId, 'editId');
