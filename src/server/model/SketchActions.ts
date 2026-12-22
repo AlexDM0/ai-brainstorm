@@ -99,7 +99,9 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
       const givenSource = sourceText(action.source);
       requireKnownRevision(transaction, action.basedOn);
       // A sketch keeps its revision until the request commits, so one request can change it twice from the same revision.
-      const source = action.basedOn >= sketch.revision ? givenSource : mergedEdit(transaction, sketch, givenSource, action.basedOn, action.follows);
+      const isCurrent = action.basedOn >= sketch.revision;
+      const currentSource = action.follows ? followedSource(transaction, sketch, givenSource, action.basedOn) : givenSource;
+      const source = isCurrent ? currentSource : mergedEdit(transaction, sketch, givenSource, action.basedOn, action.follows);
 
       if (action.editId !== undefined) {
         const editId = filledText(action.editId, 'editId');
@@ -131,7 +133,7 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
       const result = filledText(action.result, 'result');
       requireKnownRevision(transaction, action.basedOn);
       const isMerged = action.basedOn < sketch.revision;
-      const source = isMerged ? mergedProposal(transaction, sketch, givenSource, action.basedOn) : followedProposal(transaction, sketch, givenSource, action.basedOn);
+      const source = isMerged ? mergedProposal(transaction, sketch, givenSource, action.basedOn) : followedSource(transaction, sketch, givenSource, action.basedOn);
       const answered = action.change === undefined ? null : waitingChange(transaction, sketch, action.change);
 
       if (!answered && source === sketch.source) throw new SketchRefusedError({ reason: 'nothingChanged', name: sketch.name });
@@ -309,9 +311,9 @@ function mergedSource(transaction: SketchTransaction, sketch: Sketch, givenSourc
 
 /**
  * The rename of a sketch that this one does not refer to leaves its revision as it was, so a current `basedOn` does not tell
- * if Claude knew the new name. A name that is in use again may be meant as it stands.
+ * if Claude, or a page that closes, knew the new name. A name that is in use again may be meant as it stands.
  */
-function followedProposal(transaction: SketchTransaction, sketch: Sketch, source: string, basedOn: number): string {
+function followedSource(transaction: SketchTransaction, sketch: Sketch, source: string, basedOn: number): string {
   const codeNamesNow = SketchContentUtil.codeNamesOf(transaction.board.sketches);
   const namesInUse = new Set(codeNamesNow.values());
   const namesGivenUp = new Map([...transaction.codeNamesAt(basedOn)].filter(([, codeName]) => !namesInUse.has(codeName)));

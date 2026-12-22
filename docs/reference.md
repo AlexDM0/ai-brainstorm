@@ -114,7 +114,7 @@ applied, the other actions included, so a sender that lost the answer can send t
 `follows` is for a sender that cannot wait for an answer, such as the page while it closes. It lists the `editId`s of the
 edits sent before this one on the same `basedOn` whose outcome is unknown; the list may be empty. An older `basedOn` is
 then no reason to refuse: the edit is merged with what changed since the listed edit that landed, or since `basedOn` when
-none did. It is refused, as a proposal is, when both sides changed the same lines, and when the server restarted since.
+none did, and its references follow the sketches renamed since. It is refused, as a proposal is, when both sides changed the same lines, and when the server restarted since.
 
 A `source` with Windows line ends (CRLF) is kept with line feeds, also one in a board file from an earlier version.
 

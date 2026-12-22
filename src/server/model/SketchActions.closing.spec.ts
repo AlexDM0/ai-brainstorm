@@ -122,6 +122,16 @@ describe('a closing edit', () => {
     expect(sketch('planning').source).toBe('type A = Learning.Lesson\ntype B = Learning.Goal');
   });
 
+  test('follows a rename that landed ahead of it when its reference was typed since', () => {
+    scratch.claude({ type: 'addSketch', name: 'Planning', source: 'type A = string' });
+    const readRevision = sketch('planning').revision;
+    scratch.owner({ type: 'renameSketch', sketch: 'sketch-1', name: 'Learning' });
+    expect(sketch('planning').revision).toBe(readRevision);
+    scratch.owner({ type: 'editSketch', sketch: 'planning', source: 'type A = Sketch1.Lesson', basedOn: readRevision, editId: 'closing', follows: [] });
+
+    expect(sketch('planning').source).toBe('type A = Learning.Lesson');
+  });
+
   test('is refused after a restart, when nobody knows any more what the followed edit held', () => {
     scratch.owner(edit(TYPED, 'first'));
     scratch.reopen();
