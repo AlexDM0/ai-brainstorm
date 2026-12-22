@@ -81,7 +81,7 @@ function sectionsOfUnits(before: Unit[], after: Unit[], range: Omit<AlignedSecti
     const changed = { beforeStart, beforeEnd, afterStart, afterEnd, isModel: false };
     const isDeletedModel = added.length > 0 && removed.some(({ isModel }) => isModel);
 
-    if (isDeletedModel)sections.push({ ...changed, beforeEnd: beforeStart }, { ...changed, afterStart: afterEnd });
+    if (isDeletedModel) sections.push({ ...changed, beforeEnd: beforeStart }, { ...changed, afterStart: afterEnd });
     else if (removed.length + added.length > 0) sections.push(changed);
   };
 
