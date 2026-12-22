@@ -3,6 +3,9 @@ import { ScratchBoard } from '../testing/ScratchBoard.ts';
 
 /** The state of a point says something about its answer, its assumptions and its check, so an undo may not mix those of two moments. */
 
+const ONE_READER = { index: 0, text: 'One reader' };
+const ONE_FILE = { index: 1, text: 'One file' };
+
 let scratch: ScratchBoard;
 
 beforeEach(() => {
@@ -19,7 +22,7 @@ describe('the group of working assumptions', () => {
   });
 
   test('is not decided again over assumptions that Claude replaced since', () => {
-    scratch.owner({ type: 'confirmAssumptions', indices: [0, 1] });
+    scratch.owner({ type: 'confirmAssumptions', assumptions: [ONE_READER, ONE_FILE] });
     scratch.owner({ type: 'reopenDecision', decision: 'A' });
     scratch.claude({ type: 'updateDecision', decision: 'A', assumptions: [{ text: 'Many readers' }] });
 
@@ -28,7 +31,7 @@ describe('the group of working assumptions', () => {
   });
 
   test('is not decided again over new assumptions when the action of User left the assumptions alone', () => {
-    scratch.owner({ type: 'confirmAssumptions', indices: [0, 1] });
+    scratch.owner({ type: 'confirmAssumptions', assumptions: [ONE_READER, ONE_FILE] });
     scratch.owner({ type: 'dropDecision', decision: 'A' });
     scratch.claude({ type: 'updateDecision', decision: 'A', assumptions: [{ text: 'Many readers' }] });
 
@@ -37,12 +40,12 @@ describe('the group of working assumptions', () => {
   });
 
   test('keeps an assumption confirmed once Claude decided the group', () => {
-    scratch.owner({ type: 'confirmAssumptions', indices: [0] });
-    scratch.claude({ type: 'confirmAssumptions', indices: [1] });
+    scratch.owner({ type: 'confirmAssumptions', assumptions: [ONE_READER] });
+    scratch.claude({ type: 'confirmAssumptions', assumptions: [ONE_FILE] });
 
     expect(scratch.store.undo()).toMatchObject(kept('A'));
     scratch.owner({ type: 'reopenDecision', decision: 'A' });
-    scratch.owner({ type: 'confirmAssumptions', indices: [0] });
+    scratch.owner({ type: 'confirmAssumptions', assumptions: [ONE_READER] });
     scratch.claude({ type: 'decide', decision: 'A', outcome: 'Good enough' });
 
     expect(scratch.store.undo()).toMatchObject(kept('A'));
@@ -50,7 +53,7 @@ describe('the group of working assumptions', () => {
   });
 
   test('is decided again, with each assumption confirmed, when Claude changed something else', () => {
-    scratch.owner({ type: 'confirmAssumptions', indices: [0, 1] });
+    scratch.owner({ type: 'confirmAssumptions', assumptions: [ONE_READER, ONE_FILE] });
     scratch.owner({ type: 'reopenDecision', decision: 'A' });
     scratch.claude({ type: 'updateDecision', decision: 'A', title: 'What we assume' });
 

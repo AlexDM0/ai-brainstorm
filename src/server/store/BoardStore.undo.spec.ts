@@ -48,6 +48,9 @@ function pickFrom<Item>(random: Random, items: readonly Item[]): Item {
 /** Many names fill the possibilities row; few names meet often in links and clusters. */
 const labelsOfRound = (seed: number) => (seed % 2 === 0 ? LABELS.slice(0, 3) : LABELS);
 
+/** With the text that is there now, since any other is refused. */
+const assumptionAt = (index: number) => ({ index, text: scratch.decision('A').assumptions[index]?.text ?? '' });
+
 function randomAction(random: Random, labels: string[], otherLabels = labels): Action {
   const [idea, other, cluster] = [pickFrom(random, labels), pickFrom(random, otherLabels), pickFrom(random, CLUSTER_LABELS)];
   const decision = `D${1 + random(6)}`;
@@ -85,8 +88,8 @@ function randomAction(random: Random, labels: string[], otherLabels = labels): A
     () => ({ type: 'dropDecision', decision: pickFrom(random, [decision, 'A']) }),
     () => ({ type: 'parkDecision', decision: pickFrom(random, [decision, 'A']) }),
     () => ({ type: 'reopenDecision', decision: 'A' }),
-    () => ({ type: 'confirmAssumptions', indices: pickFrom(random, [[0], [1], [0, 1]]) }),
-    () => ({ type: 'pullOutAssumption', index: random(2) }),
+    () => ({ type: 'confirmAssumptions', assumptions: pickFrom(random, [[0], [1], [0, 1]]).map(assumptionAt) }),
+    () => ({ type: 'pullOutAssumption', ...assumptionAt(random(2)) }),
     () => ({ type: 'updateDecision', decision: 'A', assumptions: [{ text: `Assumed ${random(1000)}` }, { text: 'One reader' }] }),
   ];
 
