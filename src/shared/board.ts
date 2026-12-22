@@ -161,7 +161,7 @@ export interface Decision extends NamesIdeas {
   whyItMatters:      string;
   buildsOn:          string;
   dependsOn:         string[];
-  facts:            CheckedFact[];
+  facts:             CheckedFact[];
   options:           DecisionOption[];
   position:          string;
   positionOptionKey: string | null;
