@@ -1,5 +1,6 @@
 import type { Board, Idea, LinkKind } from '../shared/board.ts';
 import { type OpenDetail, type Side, type Span, detailSide } from './DetailPlacement.ts';
+import { renderAroundFocus } from './FieldFocus.ts';
 import { escapeHtml, htmlElement, icon } from './markup.ts';
 import { researchCard } from './ResearchCard.ts';
 import { ResearchDisclosures } from './ResearchDisclosures.ts';
@@ -59,12 +60,16 @@ export class DetailPanel {
       return;
     }
 
+    renderAroundFocus(this.element, () => this.showIdea(idea, board));
+  }
+
+  private showIdea(idea: Idea, board: Board): void {
     const cluster = board.clusters.find((candidate) => candidate.id === idea.clusterId);
     const research = board.research.filter((item) => item.ideaIds.includes(idea.id));
 
     this.element.hidden = false;
     this.element.replaceChildren(
-      htmlElement(`<header class="research-panel-header"><h2>${escapeHtml(idea.label)}</h2><button type="button" class="close-button" aria-label="Close">${icon('close', 16)}</button></header>`),
+      htmlElement(`<header class="research-panel-header"><h2>${escapeHtml(idea.label)}</h2><button type="button" class="close-button" data-focus-key="closeDetail" aria-label="Close">${icon('close', 16)}</button></header>`),
       htmlElement(`<p class="detail-meta"><span class="idea-chip" data-author="${escapeHtml(idea.author)}">${idea.author === 'owner' ? 'Your idea' : 'Claude’s idea'}</span>${cluster ? `<span class="kind-chip">${escapeHtml(cluster.label)}</span>` : ''}${idea.previousLabel ? `<span class="muted">was “${escapeHtml(idea.previousLabel)}”</span>` : ''}</p>`),
     );
 
