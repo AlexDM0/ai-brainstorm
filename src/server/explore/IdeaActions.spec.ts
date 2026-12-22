@@ -49,6 +49,14 @@ describe('adding an idea', () => {
     expect(scratch.idea('reuse-rate').clusterId).toBe('cluster-measuring');
   });
 
+  test('groups it by the id of a cluster too, and not at all for a name of only spaces', () => {
+    scratch.claude({ type: 'cluster', label: 'Measuring', ideas: [] });
+    scratch.claude({ type: 'addIdea', label: 'Outcomes', cluster: 'cluster-measuring' }, { type: 'addIdea', label: 'Baseline', cluster: '   ' });
+
+    expect(scratch.board).toMatchObject({ clusters: [{ id: 'cluster-measuring' }], ideas: [{ clusterId: 'cluster-measuring' }, { clusterId: null }] });
+    expect(scratch.board.clusters).toHaveLength(1);
+  });
+
   test('gives each idea an id of its own, also when the label holds no letter', () => {
     scratch.claude({ type: 'addIdea', label: 'Run A' }, { type: 'addIdea', label: 'Run: A!' }, { type: 'addIdea', label: 'run-a?' }, { type: 'addIdea', label: '???' });
 

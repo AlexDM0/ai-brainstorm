@@ -76,7 +76,8 @@ Write the reply first, as brainstorm says. Then, in the same turn, bring the boa
   or both carry it forward (decided in the board's own brainstorm, D1 and D2). Several can go on together; an idea
   nobody picked up stays off the board.
 - **Possibilities.** An idea said but not taken in goes to the possibilities row instead (`place: "possible"`): at
-  most ten, ranked from the left. Keep the ranking current with `rankPossibilities` (most worth taking in first); User
+  most ten, ranked from the left. Keep the ranking current with `rankPossibilities` (most worth taking in first; ideas
+  left out keep their order after the named ones, and an idea outside the row is refused); User
   may reorder by dragging, and that order holds until the talk moves on. When the row is full, pull one in or drop one
   before adding another.
 - **Detail.** Give every balloon its `source` (the sentence it came from, in the speaker's words) and, for Claude's

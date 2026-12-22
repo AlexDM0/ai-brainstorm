@@ -247,6 +247,19 @@ export interface Removal {
   revision: number;
 }
 
+/** An idea that was merged away, and the one that took its place. */
+export interface MergedIdea {
+  id:     string;
+  keptId: string;
+}
+
+/** The ideas that research or a decision named before merges changed that, so an undo of a merge can give them back. */
+export interface NamesBeforeMerges {
+  /** Of the research or the decision. */
+  id:      string;
+  ideaIds: string[];
+}
+
 export interface Board {
   revision:              number;
   topic:                 string;
@@ -277,6 +290,10 @@ export interface Board {
   research:              Research[];
   history:               HistoryEntry[];
   removals:              Removal[];
+  /** Ids of ideas and clusters whose removal is too long ago for `removals`, so they are never given out again. */
+  forgottenIds?:         string[];
+  mergedIdeas?:          MergedIdea[];
+  namesBeforeMerges?:    NamesBeforeMerges[];
 }
 
 /** The parts of a decision Claude writes; every field is optional when updating. */

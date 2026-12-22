@@ -118,4 +118,7 @@ export const checkStoredBoard = objectWith({
   research:              absentOr(listOf(research)),
   history:               absentOr(listOf(historyEntry)),
   removals:              absentOr(listOf(removal)),
+  forgottenIds:          absentOr(listOf(text)),
+  mergedIdeas:           absentOr(listOf(objectWith({ id: text, keptId: text }))),
+  namesBeforeMerges:     absentOr(listOf(objectWith({ id: text, ideaIds: listOf(text) }))),
 });

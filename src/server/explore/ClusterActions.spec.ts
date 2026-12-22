@@ -22,6 +22,14 @@ test('grouping makes the cluster, and a next time adds to it', () => {
   expect(scratch.board.ideas.map((idea) => idea.clusterId)).toEqual(['cluster-measuring', 'cluster-measuring']);
 });
 
+test('grouping by the id of a cluster adds to that one', () => {
+  scratch.claude({ type: 'cluster', label: 'Measuring', ideas: ['Outcomes'] });
+
+  expect(scratch.claude({ type: 'cluster', label: 'cluster-measuring', ideas: ['Baseline'] })).toEqual(['grouped "Baseline" as "Measuring"']);
+  expect(scratch.board).toMatchObject({ clusters: [{ label: 'Measuring' }], ideas: [{ clusterId: 'cluster-measuring' }, { clusterId: 'cluster-measuring' }] });
+  expect(scratch.board.clusters).toHaveLength(1);
+});
+
 test('two labels with one slug are two clusters, and a cluster may be empty', () => {
   expect(scratch.send([{ type: 'cluster', label: 'Phase A' }, { type: 'cluster', label: 'Phase: A' }]).summaries).toEqual(['grouped nothing as "Phase A"', 'grouped nothing as "Phase: A"']);
   expect(scratch.board.clusters.map((cluster) => cluster.id)).toEqual(['cluster-phase-a', 'cluster-phase-a-2']);
@@ -29,6 +37,7 @@ test('two labels with one slug are two clusters, and a cluster may be empty', ()
 
 test('grouping is refused without a label and for an unknown idea', () => {
   expect(() => scratch.claude({ type: 'cluster', label: '', ideas: [] })).toThrow(new BoardActionError('"label" must be a non-empty text'));
+  expect(() => scratch.claude({ type: 'cluster', label: '   ', ideas: ['Outcomes'] })).toThrow(new BoardActionError('"label" must be a non-empty text'));
   expect(() => scratch.claude({ type: 'cluster', label: 'Measuring', ideas: ['Missing'] })).toThrow(new BoardActionError('No idea matches "Missing"'));
   expect(scratch.board.clusters).toEqual([]);
 });

@@ -34,12 +34,16 @@ export function applyPlaceAction(transaction: BoardTransaction, action: PlaceAct
     }
 
     case 'rankPossibilities': {
-      const ordered = (action.ideas ?? []).map((reference) => transaction.touchedIdea(reference));
+      const first = new Set((action.ideas ?? []).map((reference) => transaction.idea(reference)));
+      const outsider = [...first].find((idea) => idea.place !== 'arrived');
 
-      ordered.forEach((idea, index) => {
+      if (outsider) throw new BoardActionError(`"${outsider.label}" is not in the possibilities row`);
+
+      [...new Set([...first, ...PossibilityUtil.inOrder(board)])].forEach((idea, index) => {
+        transaction.touch('idea', idea.id);
         idea.rank = index + 1;
       });
-      summaries.push(`ranked the possibilities: ${ordered.map((idea) => `"${idea.label}"`).join(', ')}`);
+      summaries.push(`ranked the possibilities: ${[...first].map((idea) => `"${idea.label}"`).join(', ')}`);
 
       return;
     }

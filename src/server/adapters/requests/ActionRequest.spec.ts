@@ -13,7 +13,7 @@ let scratch: ScratchBoard;
 
 beforeEach(() => {
   scratch = new ScratchBoard();
-  scratch.claude({ type: 'addIdea', label: 'Outcomes' }, { type: 'addIdea', label: 'Baseline', buildsOn: ['Outcomes'], cluster: 'Measuring' });
+  scratch.claude({ type: 'addIdea', label: 'Outcomes' }, { type: 'addIdea', label: 'Baseline', buildsOn: ['Outcomes'], cluster: 'Measuring' }, { type: 'addIdea', label: 'Survey', place: 'possible' });
   scratch.claude({ type: 'proposeDecisions', decisions: [{ title: 'Storage', options: [{ key: 'A', label: 'A file', caseFor: '', caseAgainst: '', leadsTo: '' }] }, { kind: 'assumptions', assumptions: [{ text: 'One user' }] }] });
   scratch.claude({ type: 'setPlan', markdown: '# Plan' }, { type: 'addResearch', question: 'What is usual?' }, { type: 'proposeCut', idea: 'Outcomes', reason: 'Too much' });
   scratch.owner({ type: 'commentOnPlan', blockIndex: 0, excerpt: 'Plan', text: 'Shorter' }, { type: 'startModelling' });
@@ -48,7 +48,7 @@ function everyAction(): RequestBody[] {
     { type: 'setTopic', topic: 'Another topic' },
     { type: 'addIdea', label: 'Reuse rate', author: 'owner', place: 'possible', buildsOn: ['Outcomes'], pullsAgainst: ['Baseline'], cluster: 'Measuring', source: 'Said first', reason: 'It is measurable' },
     { type: 'link', from: 'Outcomes', to: 'Baseline', kind: 'alternativeTo' },
-    { type: 'rankPossibilities', ideas: ['Outcomes'] },
+    { type: 'rankPossibilities', ideas: ['Survey'] },
     { type: 'describeIdea', idea: 'Outcomes', source: 'Said first', reason: 'It is measurable' },
     { type: 'unlink', from: 'Outcomes', to: 'Baseline' },
     { type: 'move', idea: 'Outcomes', to: 'parked' },

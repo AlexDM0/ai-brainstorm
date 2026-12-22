@@ -36,6 +36,23 @@ describe('the possibilities row', () => {
     expect(() => scratch.claude({ type: 'rankPossibilities', ideas: ['Missing'] })).toThrow(new BoardActionError('No idea matches "Missing"'));
     expect(scratch.send([{ type: 'rankPossibilities' }]).summaries).toEqual(['ranked the possibilities: ']);
   });
+
+  test('puts the ideas that are named first and leaves the others after them in their order', () => {
+    scratch.claude(...['One', 'Two', 'Three', 'Four'].map((label) => ({ type: 'addIdea', label, place: 'possible' }) as const));
+    const row = () => [...scratch.board.ideas].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)).map(({ id, rank }) => [id, rank]);
+
+    expect(scratch.owner({ type: 'rankPossibilities', ideas: ['Four', 'Two', 'four'] })).toEqual(['ranked the possibilities: "Four", "Two"']);
+    expect(row()).toEqual([['four', 1], ['two', 2], ['one', 3], ['three', 4]]);
+    scratch.store.undo();
+    expect(row()).toEqual([['one', 1], ['two', 2], ['three', 3], ['four', 4]]);
+  });
+
+  test('refuses an order that names an idea outside it, and stays as it is', () => {
+    scratch.claude({ type: 'addIdea', label: 'First', place: 'possible' }, { type: 'addIdea', label: 'Second', place: 'possible' }, { type: 'addIdea', label: 'Outcomes' });
+
+    expect(() => scratch.claude({ type: 'rankPossibilities', ideas: ['Second', 'Outcomes'] })).toThrow(new BoardActionError('"Outcomes" is not in the possibilities row'));
+    expect(scratch.board.ideas.map((idea) => idea.rank)).toEqual([1, 2, undefined]);
+  });
 });
 
 describe('moving an idea', () => {

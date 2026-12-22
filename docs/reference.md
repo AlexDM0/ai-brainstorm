@@ -64,20 +64,20 @@ The whole board: `curl -s localhost:4400/api/board`.
 | --- | --- | --- |
 | `addIdea` | `label`, `author` (`owner` or `claude`, default the caller), `place` (`board` or `possible`), `buildsOn`, `pullsAgainst`, `cluster`, `source`, `reason` | A new balloon. `possible` puts it in the possibilities row under the graph, which holds ten, for the owner to pull in or dismiss; `arrived` means the same |
 | `link` | `from`, `to`, `kind` (`buildsOn` default, `pullsAgainst` or `alternativeTo`) | `from` builds on `to` (drawn with an arrow); a pull is a tension; alternatives are a choice |
-| `rankPossibilities` | `ideas` | Orders the possibilities row, first on the left |
+| `rankPossibilities` | `ideas` | Puts these first in the possibilities row, from the left; the others follow in the order they had. Refused for an idea outside the row |
 | `describeIdea` | `idea`, `source`, `reason` | The sentence an idea came from and Claude's reason, shown in its detail area |
 | `unlink` | `from`, `to` | |
 | `move` | `idea`, `to` (`board`, `arrived`, `outOfScope`, `parked`) | Out of the graph into a holding list, or back; links are kept |
 | `pin` | `idea`, `pinned` | Marks an idea as central |
 | `rename` | `idea`, `label` | Fixes a misheard label; the id stays |
-| `merge` | `keep`, `absorb` | `absorb` disappears; its links move to `keep` |
+| `merge` | `keep`, `absorb` | `absorb` disappears; its links move to `keep`, and research and decisions that named it name `keep` |
 | `proposeCut` | `idea`, `reason` | Claude proposes a cut; the owner accepts it (`D`) or keeps the idea (`V`) |
 | `answerProposedCut` | `idea`, `accept` | The owner's answer to it |
 | `setCutObjection` | `idea`, `reason` (or `null`) | Shown if the owner cuts an idea others build on |
-| `cluster` | `label`, `ideas` | Groups ideas under a subject |
+| `cluster` | `label`, `ideas` | Groups ideas under a subject; `label` can also be the id of a cluster |
 | `foldCluster` | `cluster`, `folded` | |
 | `removeCluster` | `cluster` | Ungroups |
-| `removeIdea` | `idea` | Deletes an idea and its links outright; for mistakes only |
+| `removeIdea` | `idea` | Deletes an idea and its links outright; for mistakes only. The id of an idea or cluster that is gone is never given to a new one |
 | `setTopic` | `topic` | |
 
 ### Modelling the data

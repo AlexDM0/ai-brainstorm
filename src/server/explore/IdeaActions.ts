@@ -5,6 +5,7 @@ import { requireText } from '../transaction/RequireText.ts';
 import { LabelUtil } from '../transaction/utils/LabelUtil.ts';
 import { ensureCluster } from './EnsureCluster.ts';
 import { addLink, linkBetween, removeLink } from './IdeaLinks.ts';
+import { takenIdentifiers } from './TakenIdentifiers.ts';
 import { IdentifierUtil } from './utils/IdentifierUtil.ts';
 import { PossibilityUtil } from './utils/PossibilityUtil.ts';
 
@@ -31,7 +32,7 @@ export function applyIdeaAction(transaction: BoardTransaction, action: IdeaActio
       if (targetPlace === 'arrived') PossibilityUtil.requireRoom(board);
 
       const idea: Idea = {
-        id:                IdentifierUtil.freeIdentifier(IdentifierUtil.slugOf(label), board.ideas.map((existing) => existing.id)),
+        id:                IdentifierUtil.freeIdentifier(IdentifierUtil.slugOf(label), takenIdentifiers(transaction, 'idea')),
         label,
         author,
         place:             targetPlace,
@@ -62,7 +63,7 @@ export function applyIdeaAction(transaction: BoardTransaction, action: IdeaActio
         relations.push(`pulls against "${target.label}"`);
       }
 
-      if (action.cluster) idea.clusterId = ensureCluster(transaction, action.cluster).id;
+      if (action.cluster?.trim()) idea.clusterId = ensureCluster(transaction, action.cluster).id;
       const where = targetPlace === 'arrived' ? ' to the possibilities' : '';
       summaries.push(`added "${label}" (${author})${where}${relations.length ? `, ${relations.join(', ')}` : ''}`);
 
@@ -121,6 +122,7 @@ export function applyIdeaAction(transaction: BoardTransaction, action: IdeaActio
       keep.pinned = keep.pinned || absorb.pinned;
       keep.clusterId = keep.clusterId ?? absorb.clusterId;
       board.ideas = board.ideas.filter((idea) => idea.id !== absorb.id);
+      board.mergedIdeas = [...(board.mergedIdeas ?? []), { id: absorb.id, keptId: keep.id }];
       summaries.push(`merged "${absorb.label}" into "${keep.label}"`);
 
       return;

@@ -1,18 +1,20 @@
 import type { Cluster } from '../../shared/board.ts';
 import type { BoardTransaction } from '../transaction/BoardTransaction.ts';
 import { LabelUtil } from '../transaction/utils/LabelUtil.ts';
+import { takenIdentifiers } from './TakenIdentifiers.ts';
 import { IdentifierUtil } from './utils/IdentifierUtil.ts';
 
-/** The cluster with this label, made when there is none yet. */
-export function ensureCluster(transaction: BoardTransaction, label: string): Cluster {
+/** The cluster with this id or label, made with it as the label when there is none yet. */
+export function ensureCluster(transaction: BoardTransaction, idOrLabel: string): Cluster {
+  const label = idOrLabel.trim();
   const clusters = transaction.board.clusters;
-  const existing = clusters.find((cluster) => LabelUtil.isSameLabel(cluster.label, label));
+  const existing = LabelUtil.findByReference(clusters, label);
 
   if (existing) return existing;
 
   const cluster: Cluster = {
-    id:       IdentifierUtil.freeIdentifier(`cluster-${IdentifierUtil.slugOf(label)}`, clusters.map((candidate) => candidate.id)),
-    label:    label.trim(),
+    id:       IdentifierUtil.freeIdentifier(`cluster-${IdentifierUtil.slugOf(label)}`, takenIdentifiers(transaction, 'cluster')),
+    label,
     folded:   false,
     revision: 0,
   };

@@ -1,8 +1,9 @@
 import type { Author, Board, Decision, HistoryKind, Idea, Reference } from '../../shared/board.ts';
 import type { BeforeImages, Entity, EntityKey, EntityKind } from './@types/EntityTypes.ts';
 import { BoardActionError } from './BoardActionError.ts';
+import { followIdeaMerges } from './FollowIdeaMerges.ts';
 import { onOneLine } from './OnOneLine.ts';
-import { EntityUtil } from './utils/EntityUtil.ts';
+import { EntityUtil }from './utils/EntityUtil.ts';
 import { LabelUtil } from './utils/LabelUtil.ts';
 
 const HISTORY_ENTRIES_KEPT = 300;
@@ -87,6 +88,7 @@ export class BoardTransaction {
   commit(summaries: string[]): Board {
     const board = this.board;
     board.revision = this.nextRevision;
+    followIdeaMerges(this.original, board);
 
     for (const [kind, id] of [...this.touched.keys()].map(EntityUtil.kindAndIdOf)) {
       const entity = EntityUtil.listOf(board, kind).find((candidate) => candidate.id === id);
@@ -102,9 +104,17 @@ export class BoardTransaction {
     this.addToHistory(summaries, 'change');
     this.addToHistory(this.requests, 'request');
     board.history = board.history.slice(-HISTORY_ENTRIES_KEPT);
-    board.removals = board.removals.slice(-REMOVALS_KEPT);
+    this.forgetOldRemovals();
 
     return board;
+  }
+
+  private forgetOldRemovals(): void {
+    const { board } = this;
+    const forgotten = board.removals.slice(0, -REMOVALS_KEPT).filter(({ kind }) => kind === 'idea' || kind === 'cluster');
+
+    if (forgotten.length > 0) board.forgottenIds = [...new Set([...(board.forgottenIds ?? []), ...forgotten.map(({ id }) => id)])];
+    board.removals = board.removals.slice(-REMOVALS_KEPT);
   }
 
   private addToHistory(summaries: readonly string[], kind: HistoryKind): void {

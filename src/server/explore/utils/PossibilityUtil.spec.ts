@@ -23,3 +23,9 @@ test('there is room up to ten ideas in the row', () => {
   expect(() => PossibilityUtil.requireRoom(boardWith(...nine, { place: 'board' }, { place: 'parked' }))).not.toThrow();
   expect(() => PossibilityUtil.requireRoom(boardWith(...nine, { place: 'arrived' }))).toThrow('holds 10');
 });
+
+test('the row is in the order of the ranks', () => {
+  const board = boardWith({ place: 'arrived', rank: 3 }, { place: 'parked', rank: 1 }, { place: 'arrived', rank: 2 });
+
+  expect(PossibilityUtil.inOrder(board).map(({ id }) => id)).toEqual(['idea-2', 'idea-0']);
+});

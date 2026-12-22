@@ -15,5 +15,10 @@ function nextRank(board: Board): number {
   return Math.max(0, ...possibilitiesOf(board).map((idea) => idea.rank ?? 0)) + 1;
 }
 
+/** As the page shows the row. */
+function inOrder(board: Board): Idea[] {
+  return possibilitiesOf(board).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+}
+
 /** The room and the order in the possibilities row. */
-export const PossibilityUtil = { requireRoom, nextRank } as const;
+export const PossibilityUtil = { requireRoom, nextRank, inOrder } as const;
