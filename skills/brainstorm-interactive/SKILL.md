@@ -61,7 +61,7 @@ The answer carries `revision`; remember the latest one you saw. The actions: `ad
 `unlink`, `move` (`to`: `board`, `arrived`, `outOfScope`, `parked`), `pin`, `rename`, `merge` (`keep`,
 `absorb`), `proposeCut` (`idea`, `reason`), `setCutObjection` (`idea`, `reason` or `null`), `cluster` (`label`,
 `ideas`), `foldCluster`, `removeCluster`, `removeIdea` (mistakes only), `setTopic`. An error answers 400 with the
-reason. `GET /api/changes?since=<revision>` returns one sentence per change since then, and who made it.
+reason. A `POST` without the header `Content-Type: application/json` answers 415 and changes nothing. `GET /api/changes?since=<revision>` returns one sentence per change since then, and who made it.
 
 ## Keeping the board in step while exploring
 
