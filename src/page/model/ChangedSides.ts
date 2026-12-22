@@ -49,13 +49,17 @@ function blocksAreComplete({ changedLines, parsed }: ChangedFragment): boolean {
 
 /** Null when the source was edited since, so that not every line is found again. */
 function wholeSides({ added, removed }: SketchChange, source: string, parsed: ParsedSketch): ChangedSides | null {
-  const before = revertLines(source, added, removed);
+  const lines = source.split('\n');
   const addedLines = new Set(locateAddedLines(source, added));
+
+  if (addedLines.size < added.length) return null;
+  const unchangedSource = lines.filter((_, line) => !addedLines.has(line)).join('\n');
+  const before = revertLines(unchangedSource, [], removed);
   const removedLines = new Set(locateAddedLines(before, removed));
 
-  if (addedLines.size < added.length || removedLines.size < removed.length) return null;
+  if (removedLines.size < removed.length) return null;
   const removedSide = { lines: before.split('\n'), changedLines: removedLines, parsed: parseSketch(before) };
-  const addedSide = { lines: source.split('\n'), changedLines: addedLines, parsed };
+  const addedSide = { lines, changedLines: addedLines, parsed };
 
   return { removed: withMovedFields(removedSide, addedSide), added: withMovedFields(addedSide, removedSide) };
 }
