@@ -14,7 +14,7 @@ describe('SourceIndex', () => {
     expect(index.placesOf('  key: string')).toEqual([]);
   });
 
-  test('reads each line once for its places once for its models and once for its brackets', () => {
+  test('reads each line once for its places, once for its models and once for its brackets', () => {
     let reads = 0;
 
     const lines = TEXTS.map((text) => ({
