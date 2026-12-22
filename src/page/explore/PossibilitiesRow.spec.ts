@@ -1,8 +1,16 @@
 import { describe, expect, test } from 'bun:test';
-import { possibilitiesInOrder, rankingAfterDrop } from './PossibilitiesRow.ts';
+import { HOSTILE_AUTHOR, HOSTILE_TEXT, hostileTextIsLive } from '../testing/HostileText.ts';
+import { pillMarkup, possibilitiesInOrder, rankingAfterDrop } from './PossibilitiesRow.ts';
 import { exampleBoard, exampleIdea } from './testing/ExampleBoard.ts';
 
-/** The row shows the ranking and a drop changes it: a drop takes the place of the one it was dropped on, from either side. */
+/** The row shows the ranking and a drop changes it: a drop takes the place of the one it was dropped on, from either side. What it shows is stored text, which stays text. */
+
+describe('pillMarkup', () => {
+  test('escapes the author, the id and the label', () => {
+    expect(hostileTextIsLive(pillMarkup(exampleIdea('idea', { author: HOSTILE_AUTHOR }), 1))).toBe(false);
+    expect(hostileTextIsLive(pillMarkup(exampleIdea(HOSTILE_TEXT, { label: HOSTILE_TEXT }), 1))).toBe(false);
+  });
+});
 
 describe('possibilitiesInOrder', () => {
   test('takes the arrived ideas by rank', () => {

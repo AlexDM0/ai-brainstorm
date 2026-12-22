@@ -21,6 +21,10 @@ export function rankingAfterDrop(ideaIds: string[], movedId: string, targetId: s
   return [...others.slice(0, place), movedId, ...others.slice(place)];
 }
 
+export function pillMarkup(idea: Idea, rank: number): string {
+  return `<button type="button" class="arrival" draggable="true" data-author="${escapeHtml(idea.author)}" data-idea-id="${escapeHtml(idea.id)}"><span class="rank">${rank}</span>${escapeHtml(idea.label)}</button>`;
+}
+
 /**
  * The possibilities row: up to ten ideas said but not yet on the graph, ranked from the left. Claude ranks them; User
  * drags one to reorder, clicks it (or hovers and presses T) to pull it in, or presses D to drop it.
@@ -63,7 +67,7 @@ export class PossibilitiesRow {
   }
 
   private pill(idea: Idea, rank: number): HTMLElement {
-    const pill = htmlElement(`<button type="button" class="arrival" draggable="true" data-author="${idea.author}" data-idea-id="${escapeHtml(idea.id)}"><span class="rank">${rank}</span>${escapeHtml(idea.label)}</button>`);
+    const pill = htmlElement(pillMarkup(idea, rank));
 
     pill.title = 'Click or T pulls it onto the graph, D drops it; drag to reorder';
     pill.addEventListener('click', () => this.options.onPullIn(idea));
