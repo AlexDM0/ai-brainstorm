@@ -79,6 +79,7 @@ function draftsWith(answers: Answer[], newestSketch = sketchAt(1, 'a\nb\n')) {
 }
 
 const edit = (source: string, basedOn: number): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String) });
+const replacingEdit = (source: string, basedOn: number, replaces: string[]): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String), replaces });
 const closingEdit = (source: string, basedOn: number, follows: string[]): Action => ({ type: 'editSketch', sketch: 'loop', source, basedOn, editId: expect.any(String), follows });
 const editIdsOf = (actions: Action[]) => actions.flatMap((action) => (action.type === 'editSketch' && action.editId ? [action.editId] : []));
 
@@ -354,14 +355,15 @@ describe('SketchDrafts', () => {
       expect(text()).toBe('type A = 1\ntype B = 2');
     });
 
-    test('keeps the text when the closing edit did not land, and sends it again', async () => {
-      const { drafts, requests, text, typingPauses } = backWithOneLine([{ revision: 4 }]);
+    test('keeps the text when the closing edit did not land, and sends it again in the place of that edit', async () => {
+      const { drafts, requests, text, typingPauses, closingIds } = backWithOneLine([{ revision: 4 }]);
       drafts.write('loop', 'type A = 1\ntype B = 2');
       drafts.receive(boardWith(sketchAt(3, 'type C = 3')));
       expect(text()).toBe('type A = 1\ntype B = 2\n\ntype C = 3');
       await typingPauses();
 
-      expect(requests).toEqual([[edit('type A = 1\ntype B = 2\n\ntype C = 3', 3)]]);
+      expect(closingIds).toHaveLength(1);
+      expect(requests).toEqual([[replacingEdit('type A = 1\ntype B = 2\n\ntype C = 3', 3, closingIds)]]);
     });
 
     test('names the first closing edit when it closes again', () => {

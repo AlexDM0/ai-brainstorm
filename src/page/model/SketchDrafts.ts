@@ -152,7 +152,7 @@ export class SketchDrafts {
   private async deliver(draft: Draft, following: Action[]): Promise<ActionResult | null> {
     for (let attempt = 1; ; attempt += 1) {
       this.callOff(draft);
-      const edit = draft.text === draft.base ? null : editOf(draft);
+      const edit = draft.text === draft.base ? null : replacingEditOf(draft);
 
       if (!edit && following.length === 0) return null;
       draft.sending = true;
@@ -257,6 +257,13 @@ function closingEditsAfter(settled: SketchEdit | null | undefined, sentEdits: Sk
   const later = settled ? sentEdits.slice(sentEdits.indexOf(settled) + 1) : sentEdits;
 
   return later.filter((edit) => edit.follows !== undefined);
+}
+
+/** The text here holds what every edit sent before changed, so the server may not take one of those in after this one. */
+function replacingEditOf(draft: Draft): SketchEdit {
+  const earlierEditIds = draft.sentEdits.map((edit) => edit.editId);
+
+  return earlierEditIds.length === 0 ? editOf(draft) : { ...editOf(draft), replaces: earlierEditIds };
 }
 
 function editOf(draft: Draft): SketchEdit {

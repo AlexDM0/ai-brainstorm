@@ -4,6 +4,8 @@ import { SketchSourceHistory } from './SketchSourceHistory.ts';
 
 /** A reader names the revision it read, which may lie between two changes of the sketch or before anything remembered. */
 
+const sentEdit = { source: 'sent', basedOn: 3, earlierEditIds: [] };
+
 function sketchAt(revision: number, source: string): Sketch {
   return { id: 'planning', name: 'Planning', codeName: 'Planning', source, changes: [], revision, acceptedEditIds: [] };
 }
@@ -49,18 +51,30 @@ test('a name is shared only when it changed hands while the sketch stayed as it 
 
 test('an edit is remembered as it was sent, with the revision in which its sketch took it in', () => {
   const history = new SketchSourceHistory();
-  history.rememberEdit('first', 'sent');
+  history.rememberEdit('first', sentEdit);
   history.remember([{ ...sketchAt(4, 'changed in the same request'), acceptedEditIds: ['first'] }], 4);
   history.remember([{ ...sketchAt(6, 'later'), acceptedEditIds: ['first'] }], 6);
 
-  expect(history.acceptedEdit('first')).toEqual({ source: 'sent', revision: 4 });
+  expect(history.acceptedEdit('first')).toEqual({ ...sentEdit, revision: 4 });
+});
+
+test('the edits before an edit are replaced once that one is accepted, and stay so', () => {
+  const history = new SketchSourceHistory();
+  history.rememberEdit('refused', { ...sentEdit, earlierEditIds: ['waiting'] });
+  history.remember([sketchAt(3, '')], 3);
+  history.rememberEdit('second', { ...sentEdit, earlierEditIds: ['first'] });
+  expect(history.editIsReplaced('first')).toBe(false);
+  history.remember([{ ...sketchAt(4, 'sent'), acceptedEditIds: ['second'] }], 4);
+  history.remember([{ ...sketchAt(5, 'sent'), acceptedEditIds: ['next'] }], 5);
+
+  expect(['first', 'second', 'waiting'].map((editId) => history.editIsReplaced(editId))).toEqual([true, false, false]);
 });
 
 test('an edit that was refused, or that its sketch lists no longer, is forgotten', () => {
   const history = new SketchSourceHistory();
-  history.rememberEdit('refused', 'sent');
+  history.rememberEdit('refused', sentEdit);
   expect(history.acceptedEdit('refused')).toBeNull();
-  history.rememberEdit('first', 'sent');
+  history.rememberEdit('first', sentEdit);
   history.remember([{ ...sketchAt(4, 'sent'), acceptedEditIds: ['first'] }], 4);
   history.remember([{ ...sketchAt(5, 'sent'), acceptedEditIds: ['next'] }], 5);
 

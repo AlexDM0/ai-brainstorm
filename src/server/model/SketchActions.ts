@@ -97,16 +97,18 @@ export function applySketchAction(transaction: SketchTransaction, action: Sketch
     case 'editSketch': {
       const sketch = sketchFor(transaction, action.sketch);
       const givenSource = sourceText(action.source);
+      const editId = action.editId === undefined ? undefined : filledText(action.editId, 'editId');
       requireKnownRevision(transaction, action.basedOn);
+
+      if (editId !== undefined && transaction.editIsReplaced(editId)) throw new SketchRefusedError({ reason: 'editReplaced', name: sketch.name });
       // A sketch keeps its revision until the request commits, so one request can change it twice from the same revision.
       const isCurrent = action.basedOn >= sketch.revision;
       const currentSource = action.follows ? followedSource(transaction, sketch, givenSource, action.basedOn) : givenSource;
       const source = isCurrent ? currentSource : mergedEdit(transaction, sketch, givenSource, action.basedOn, action.follows);
 
-      if (action.editId !== undefined) {
-        const editId = filledText(action.editId, 'editId');
+      if (editId !== undefined) {
         sketch.acceptedEditIds = withAcceptedEditId(sketch.acceptedEditIds, editId);
-        transaction.rememberEdit(editId, givenSource);
+        transaction.rememberEdit(editId, { source: givenSource, basedOn: action.basedOn, earlierEditIds: [...(action.follows ?? []), ...(action.replaces ?? [])] });
       }
 
       if (source === sketch.source) return null;
@@ -268,20 +270,44 @@ function mergedProposal(transaction: SketchTransaction, sketch: Sketch, givenSou
   return merged;
 }
 
-/**
- * A closing page cannot tell which of its earlier edits landed, nor merge what it did not hear of. From one `basedOn` only
- * one edit changes the sketch, so the last accepted one is the source that this edit grew from.
- */
+/** A closing page cannot tell which of its earlier edits landed, nor merge what it did not hear of. */
 function mergedEdit(transaction: SketchTransaction, sketch: Sketch, givenSource: string, basedOn: number, follows: string[] | undefined): string {
   if (!follows) throw staleRevision(sketch, basedOn);
-  const landedEditId = sketch.acceptedEditIds.filter((editId) => follows.includes(editId)).at(-1);
-  const known = landedEditId === undefined ? sourceReadAt(transaction, sketch, basedOn) : transaction.acceptedEdit(landedEditId);
-  const nothingCameBetween = known !== null && known.revision >= sketch.revision && known.source === sketch.source;
-  const merged = nothingCameBetween ? givenSource : mergedSource(transaction, sketch, givenSource, known);
+  const merged = mergedSource(transaction, sketch, givenSource, sourceGrownFrom(transaction, sketch, follows, basedOn, transaction.board.revision));
 
   if (merged === null) throw staleRevision(sketch, basedOn);
 
   return merged;
+}
+
+/**
+ * What an edit on `basedOn` grew from: the last of its earlier edits that landed up to `landedBy`, or else what its sender
+ * read. An edit holds all that the ones before it changed.
+ */
+function sourceGrownFrom(transaction: SketchTransaction, sketch: Sketch, earlierEditIds: string[], basedOn: number, landedBy: number): KnownSource | null {
+  const landedEditId = sketch.acceptedEditIds
+    .filter((editId) => earlierEditIds.includes(editId) && (transaction.acceptedEdit(editId)?.revision ?? 0) <= landedBy)
+    .at(-1);
+
+  return landedEditId === undefined ? sourceReadAt(transaction, sketch, basedOn) : editSeenAt(transaction, sketch, landedEditId, basedOn);
+}
+
+/** An edit as its sender had it after reading the sketch at that revision, which did not hold the edit yet: merged with what others changed. */
+function editSeenAt(transaction: SketchTransaction, sketch: Sketch, editId: string, revision: number): KnownSource | null {
+  const edit = transaction.acceptedEdit(editId);
+
+  if (edit === null) return null;
+
+  if (edit.basedOn >= revision) return { source: edit.source, revision };
+  const base = sourceGrownFrom(transaction, sketch, edit.earlierEditIds, edit.basedOn, revision);
+  const read = sourceReadAt(transaction, sketch, revision);
+
+  if (base === null || read === null) return null;
+  const codeNamesThen = transaction.codeNamesAt(edit.basedOn);
+  const codeNamesSeen = transaction.codeNamesAt(revision);
+  const followed = (source: string) => SketchContentUtil.sourceWithCodeNames(source, sketch.id, codeNamesThen, codeNamesSeen);
+
+  return { source: mergeSources(followed(base.source), read.source, followed(edit.source)), revision };
 }
 
 function sourceReadAt(transaction: SketchTransaction, sketch: Sketch, revision: number): KnownSource | null {

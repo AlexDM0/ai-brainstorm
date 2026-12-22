@@ -1,7 +1,8 @@
 import type { Sketch } from '../../shared/board.ts';
-import type { CodeNames, KnownSource } from './@types/SketchActionTypes.ts';
+import type { AcceptedEdit, CodeNames, SentEdit } from './@types/SketchActionTypes.ts';
 
 const REMEMBERED_SOURCES_PER_SKETCH = 500;
+const REMEMBERED_REPLACED_EDITS = 5000;
 
 /** Without a source and a code name from the revision in which the sketch was removed. */
 interface RememberedSketch {
@@ -13,8 +14,9 @@ interface RememberedSketch {
 /** The sources and code names a reader may still hold, so a proposal made on them can be merged. Kept in memory only. */
 export class SketchSourceHistory {
   private readonly rememberedBySketch = new Map<string, RememberedSketch[]>();
-  private readonly sentSources = new Map<string, string>();
-  private acceptedEdits = new Map<string, KnownSource>();
+  private readonly sentEdits = new Map<string, SentEdit>();
+  private acceptedEdits = new Map<string, AcceptedEdit>();
+  private replacedEditIds = new Set<string>();
 
   remember(sketches: Sketch[], boardRevision: number): void {
     for (const { id, revision, source, codeName } of sketches) this.add(id, { revision, source, codeName });
@@ -29,12 +31,16 @@ export class SketchSourceHistory {
   }
 
   /** Before it is known if the request of the edit lands: the next `remember` tells. */
-  rememberEdit(editId: string, source: string): void {
-    this.sentSources.set(editId, source);
+  rememberEdit(editId: string, edit: SentEdit): void {
+    this.sentEdits.set(editId, edit);
   }
 
-  acceptedEdit(editId: string): KnownSource | null {
+  acceptedEdit(editId: string): AcceptedEdit | null {
     return this.acceptedEdits.get(editId) ?? null;
+  }
+
+  editIsReplaced(editId: string): boolean {
+    return this.replacedEditIds.has(editId);
   }
 
   sourceAt(sketchId: string, revision: number): string | null {
@@ -74,12 +80,15 @@ export class SketchSourceHistory {
 
   private rememberAcceptedEdits(sketches: Sketch[]): void {
     this.acceptedEdits = new Map(sketches.flatMap(({ revision, acceptedEditIds }) => acceptedEditIds.flatMap((editId) => {
-      const sentSource = this.sentSources.get(editId);
-      const edit = sentSource === undefined ? this.acceptedEdits.get(editId) : { source: sentSource, revision };
+      const sentEdit = this.sentEdits.get(editId);
+      const edit = sentEdit === undefined ? this.acceptedEdits.get(editId) : { ...sentEdit, revision };
 
       return edit ? [[editId, edit] as const] : [];
     })));
-    this.sentSources.clear();
+    const replacedNow = [...this.sentEdits].flatMap(([editId, { earlierEditIds }]) => (this.acceptedEdits.has(editId) ? earlierEditIds : []));
+
+    if (replacedNow.length > 0) this.replacedEditIds = new Set([...this.replacedEditIds, ...replacedNow].slice(-REMEMBERED_REPLACED_EDITS));
+    this.sentEdits.clear();
   }
 
   private add(id: string, sketch: RememberedSketch): void {

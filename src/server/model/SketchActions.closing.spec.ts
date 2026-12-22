@@ -132,6 +132,46 @@ describe('a closing edit', () => {
     expect(sketch('planning').source).toBe('type A = Learning.Lesson');
   });
 
+  test('follows a rename that landed ahead of it and of the edit that it follows', () => {
+    scratch.claude({ type: 'addSketch', name: 'Planning', source: 'type A = Sketch1.Lesson' });
+    const closing = { type: 'editSketch', sketch: 'planning', basedOn: sketch('planning').revision } as const;
+    scratch.owner({ type: 'renameSketch', sketch: 'sketch-1', name: 'Learning' });
+    scratch.owner({ ...closing, source: 'type A = Sketch1.Lesson\ntype B = Sketch1.Goal', editId: 'first', follows: [] });
+    scratch.owner({ ...closing, source: 'type A = Sketch1.Lesson\ntype B = Sketch1.Goal\ntype C = Sketch1.Unit', editId: 'second', follows: ['first'] });
+
+    expect(sketch('planning').source).toBe('type A = Learning.Lesson\ntype B = Learning.Goal\ntype C = Learning.Unit');
+  });
+
+  test('changes nothing when it arrives after a later edit that replaces it', () => {
+    scratch.claude({ type: 'addSketch', name: 'Planning', source: '' });
+    const readRevision = sketch('planning').revision;
+    const typed = { type: 'editSketch', sketch: 'planning', basedOn: readRevision } as const;
+    scratch.owner({ ...typed, source: 'type User2 = 1\ntype User3 = 1', editId: 'later', replaces: ['closing'] });
+    const landed = structuredClone(scratch.board);
+
+    expect(() => scratch.owner({ ...typed, source: 'type User2 = 1', editId: 'closing', follows: [] })).toThrow('took the place of this one');
+    expect(scratch.board).toEqual(landed);
+  });
+
+  test('keeps out an earlier edit that arrives later, also when User had deleted its words again and nothing changed', () => {
+    scratch.owner(edit(SOURCE, 'closing', ['first']));
+    expect(sketch().revision).toBe(basedOn);
+
+    expect(() => scratch.owner(edit(TYPED, 'first'))).toThrow('took the place of this one');
+    expect(sketch().source).toBe(SOURCE);
+  });
+
+  test('does not repeat what Claude wrote before the edit that it follows landed', () => {
+    const typed = `${SOURCE}\n\ntype User1 = 1`;
+    const readBetween = `${typed}${MOOD}`;
+    propose(SOURCE + MOOD);
+    const readRevision = sketch().revision;
+    scratch.owner(edit(typed, 'first', []));
+    scratch.owner({ type: 'editSketch', sketch: 'sketch-1', source: `${readBetween}\ntype User2 = 1`, basedOn: readRevision, editId: 'second', follows: ['first'] });
+
+    expect(sketch().source.split('\n').filter((line) => line.startsWith('type ')).sort()).toEqual(['type Mood = string', 'type User1 = 1', 'type User2 = 1']);
+  });
+
   test('is refused after a restart, when nobody knows any more what the followed edit held', () => {
     scratch.owner(edit(TYPED, 'first'));
     scratch.reopen();
@@ -147,9 +187,23 @@ test('an edit that names nothing to follow is refused on an older source, as eve
   expect(() => scratch.owner(edit(TYPED_ON, 'second'))).toThrow('read it again');
 });
 
-test('a list to follow that is no list of texts is refused with the field named', () => {
+test('an edit that replaces others is refused on an older source too', () => {
+  scratch.owner(edit(TYPED, 'first'));
+
+  expect(() => scratch.owner({ type: 'editSketch', sketch: 'sketch-1', source: TYPED_ON, basedOn, editId: 'second', replaces: ['closing'] })).toThrow('newer than basedOn');
+});
+
+test('an edit that names neither what it follows nor what it replaces is taken in on a current source', () => {
+  scratch.send([{ type: 'editSketch', sketch: 'sketch-1', source: TYPED, basedOn, editId: 'of an open page' }], 'owner');
+
+  expect(sketch().source).toBe(TYPED);
+});
+
+test('a list to follow or to replace that is no list of texts is refused with the field named', () => {
   const body = { type: 'editSketch', sketch: 'sketch-1', source: TYPED, basedOn };
 
+  expect(() => scratch.send([{ ...body, replaces: 'first' }], 'owner')).toThrow('replaces');
+  expect(() => scratch.send([{ ...body, replaces: [1] }], 'owner')).toThrow('replaces');
   expect(() => scratch.send([{ ...body, follows: 'first' }], 'owner')).toThrow('follows');
   expect(() => scratch.send([{ ...body, follows: [1] }], 'owner')).toThrow('follows');
 });

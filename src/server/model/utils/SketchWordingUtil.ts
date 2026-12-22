@@ -48,6 +48,8 @@ function refusalSentence(refusal: SketchRefusal): string {
     case 'revisionStale':
       return `The sketch "${refusal.name}" is at revision ${refusal.revision}, newer than basedOn ${refusal.basedOn}: read it again and send the change on top of that`;
 
+    case 'editReplaced': return `A later edit of the sketch "${refusal.name}" landed already and took the place of this one: read it again`;
+
     case 'modellingNotStarted': return 'The Model step has not started; send startModelling first';
 
     case 'sketchUnknown': return `No sketch matches "${refusal.reference}"`;

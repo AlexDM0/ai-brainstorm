@@ -15,6 +15,18 @@ export interface KnownSource {
   revision: number;
 }
 
+/** An edit as it was sent. It holds what the edits before it changed, so none of those may land after it. */
+export interface SentEdit {
+  source:         string;
+  basedOn:        number;
+  earlierEditIds: string[];
+}
+
+/** `revision` is the one of the sketch after it took the edit in. */
+export interface AcceptedEdit extends SentEdit {
+  revision: number;
+}
+
 /** The part of the store's transaction that sketch actions need. */
 export interface SketchTransaction {
   readonly board: Board;
@@ -26,9 +38,11 @@ export interface SketchTransaction {
   codeNamesAt(revision: number): CodeNames;
   /** The code names of which it is unknown what sketch they meant to a reader of this sketch at that revision. */
   sharedCodeNamesAt(sketchId: string, revision: number): ReadonlySet<string>;
-  rememberEdit(editId: string, source: string): void;
+  rememberEdit(editId: string, edit: SentEdit): void;
   /** What an accepted edit held, without what other actions of its request made of it; null when it is no longer remembered. */
-  acceptedEdit(editId: string): KnownSource | null;
+  acceptedEdit(editId: string): AcceptedEdit | null;
+  /** An edit that was sent after this one landed already. */
+  editIsReplaced(editId: string): boolean;
 }
 
 /** The part that an undo needs: it takes out what is on the board now. */
@@ -55,6 +69,7 @@ export type SketchRefusal =
   | { reason: 'textEmpty'; field: string }
   | { reason: 'revisionInvalid'; revision: number }
   | { reason: 'revisionStale'; name: string; basedOn: number; revision: number }
+  | { reason: 'editReplaced'; name: string }
   | { reason: 'modellingNotStarted' }
   | { reason: 'sketchUnknown'; reference: string }
   | { reason: 'sketchAmbiguous'; reference: string; ids: string[] }

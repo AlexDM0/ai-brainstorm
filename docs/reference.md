@@ -93,7 +93,7 @@ by id or exact name.
 | `renameSketch` | `sketch`, `name` | Rewrites the references to it in other sketches; a name whose code name is taken keeps the old code name |
 | `duplicateSketch` | `sketch` | Copies the source, not the changes |
 | `removeSketch` | `sketch` | |
-| `editSketch` | `sketch`, `source`, `basedOn`, `editId`, `follows` | Replaces the source; consecutive edits by one side in one sketch are one history entry and one undo step |
+| `editSketch` | `sketch`, `source`, `basedOn`, `editId`, `follows`, `replaces` | Replaces the source; consecutive edits by one side in one sketch are one history entry and one undo step |
 | `sayAboutSketch` | `sketch`, `said`, `about` (the selected model, or `null`) | The owner's words, as a waiting change `M1`, `M2`, … (a request) |
 | `proposeSketchChange` | `sketch`, `source`, `basedOn`, `result`, `change` | Claude's whole new source and one line on what it did; `change` names the waiting change it answers |
 | `keepSketchChange`, `undoSketchChange` | `change` | The owner's verdict on a proposed change; undoing takes out only its own lines |
@@ -116,6 +116,10 @@ edits sent before this one whose outcome is unknown: those on the same `basedOn`
 that the sketch did not list yet at that revision. The list may be empty. An older `basedOn` is
 then no reason to refuse: the edit is merged with what changed since the listed edit that landed, or since `basedOn` when
 none did, and its references follow the sketches renamed since. It is refused, as a proposal is, when both sides changed the same lines, and when the server restarted since.
+
+`replaces` lists the same `editId`s for an edit that waits for its answer. It gives no merge: an older `basedOn` is still
+refused. Once an edit landed, each edit that its `follows` or `replaces` names is refused when it arrives later, because
+the one that landed holds what those changed. Both fields are optional.
 
 A `source` with Windows line ends (CRLF) is kept with line feeds, also one in a board file from an earlier version.
 

@@ -34,8 +34,9 @@ function sketchTransactionFor(transaction: BoardTransaction, sketchSources: Sket
     sourceAt:          (sketchId, revision) => sketchSources.sourceAt(sketchId, revision),
     codeNamesAt:       (revision) => sketchSources.codeNamesAt(revision),
     sharedCodeNamesAt: (sketchId, revision) => sketchSources.sharedCodeNamesAt(sketchId, revision),
-    rememberEdit:      (editId, source) => sketchSources.rememberEdit(editId, source),
+    rememberEdit:      (editId, edit) => sketchSources.rememberEdit(editId, edit),
     acceptedEdit:      (editId) => sketchSources.acceptedEdit(editId),
+    editIsReplaced:    (editId) => sketchSources.editIsReplaced(editId),
   };
 }
 
