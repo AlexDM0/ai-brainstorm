@@ -12,7 +12,7 @@ const handledStates = new Set(['decided', 'dropped', 'parked']);
 export class PhaseGate {
   private popover: HTMLElement | null = null;
 
-  constructor() {
+  constructor(private readonly draftDecisions: () => void) {
     document.addEventListener('pointerdown', (event) => {
       if (this.popover && event.target instanceof Node && !this.popover.contains(event.target)) this.close();
     });
@@ -70,15 +70,19 @@ export class PhaseGate {
       </div>`);
     }
 
-    const popover = htmlElement(`<div class="popover compact phase-popover" data-phase="decide" role="dialog">
+    const popover = htmlElement(`<div class="popover compact phase-popover first-decisions" data-phase="decide" role="dialog">
       <h3>No decisions yet</h3>
-      <p>Tell Claude in the chat that deciding starts, or ask for the list here.</p>
-      <div class="actions"><button type="button" class="button primary">Draft the decisions</button></div>
+      <p>${board.modelStarted ? 'Tell Claude in the chat that deciding starts, or ask for the list here.' : 'Draft the list now, or model the data first.'}</p>
+      <div class="actions"><button type="button" class="button primary" data-answer="draft">Draft the decisions</button>${board.modelStarted ? '' : '<button type="button" class="button" data-answer="model">Model the data first</button>'}</div>
     </div>`);
 
-    popover.querySelector('button')!.addEventListener('click', () => {
-      act([{ type: 'requestDecisionList' }]);
+    popover.querySelector('[data-answer="draft"]')?.addEventListener('click', () => {
       this.close();
+      this.draftDecisions();
+    });
+    popover.querySelector('[data-answer="model"]')?.addEventListener('click', () => {
+      this.close();
+      act([{ type: 'startModelling' }]);
     });
 
     return popover;

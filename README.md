@@ -17,7 +17,7 @@
     <td align="center"><sub>CLI</sub><br><b>Bun</b><br><sub>+ TypeScript</sub></td>
     <td align="center"><sub>RUNTIME DEPENDENCIES</sub><br><b>2</b><br><sub>d3-force · marked</sub></td>
     <td align="center"><sub>BOARD</sub><br><b>1 page</b><br><sub>live on localhost</sub></td>
-    <td align="center"><sub>PHASES</sub><br><b>3</b><br><sub>explore · decide · plan</sub></td>
+    <td align="center"><sub>PHASES</sub><br><b>3 + 1</b><br><sub>explore · (model) · decide · plan</sub></td>
   </tr>
 </table>
 </div>
@@ -60,6 +60,10 @@ settled decisions become a plan that cites every one of them.
 clusters by subject. What was said but not taken in waits in the possibilities row: ten at most, ranked, drag to
 reorder. Arrows show what builds on what, red dashes show tensions, and alternatives are marked as a choice.
 
+**Sketch the data, if you want to.** Ask for the Model step and a tab appears between Explore and Decide. Say what the
+data looks like, or type it, as TypeScript-flavoured pseudocode in as many sketches as you like. Claude's changes come in
+marked, to keep or undo, and every `?` you leave open goes along to the decision list.
+
 **Every decision argued in full.** Each card carries why it matters, the facts behind it, and every option with its
 strongest case for (👍), its hardest case against (⚔️) and what it leads to (→), then Claude's position and what would
 flip it (🔄). Click an option or type your own, and press Next.
@@ -75,7 +79,7 @@ it is done. Comment on any paragraph from the page; Claude rewrites it in place.
 join the graph as a node tied to the ideas they concern, after a second agent has checked them against their sources.
 
 **Only wakes Claude when you ask.** A watcher polls the board without spending tokens and wakes Claude only when you
-press a button that asks for something, like Draft the decisions or Next. Ordinary edits on the board cost nothing.
+press a button that asks for something, like Draft the decisions or Next, or say something about a data sketch. Ordinary edits on the board cost nothing.
 
 **A calm layout.** A physics layout keeps clusters apart and routes every edge around the balloons in its way, with a
 hidden control point per edge the way vis.js does it. Zoom out far enough and clusters fold into one balloon each.
@@ -119,7 +123,8 @@ Open Claude Code in any project and type:
 ```
 
 Then say what you want to think through. Claude starts the board, tells you its address, and the balloons start
-appearing as you talk. Press `1` `2` `3` to switch between Explore, Decide and Plan.
+appearing as you talk. Press `1` `2` `3` to switch between Explore, Decide and Plan. Want to sketch the data
+first? Ask for it, and Model joins them.
 
 > [!TIP]
 > Want the brainstorm without the board? `/brainstorm` runs the same session in the chat alone.
@@ -158,7 +163,7 @@ official installer.
   </tr>
   <tr>
     <td width="190"><b>Page</b></td>
-    <td>Explore · Decide · Plan, switched with <code>1</code> <code>2</code> <code>3</code>; every shortcut under the left hand; light, dark or auto</td>
+    <td>Explore · Decide · Plan, with an optional Model step after Explore, switched with the number keys; every shortcut under the left hand; light, dark or auto</td>
   </tr>
   <tr>
     <td width="190"><b>Status</b></td>

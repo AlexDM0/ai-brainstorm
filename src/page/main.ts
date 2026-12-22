@@ -1,4 +1,4 @@
-import { type Action, type HoldingPlace, type Idea, type Phase, holdingPlaces, isHoldingPlace, phaseTitles, placeTitles, possibilitiesLimit } from '../shared/board.ts';
+import { type Action, type HoldingPlace, type Idea, PHASES, type Phase, holdingPlaces, isHoldingPlace, phaseTitles, placeTitles, possibilitiesLimit } from '../shared/board.ts';
 import { type LiveBoard, followBoard, sendActions, sendUndo } from './api.ts';
 import { GraphView, ideaIdOfNode, researchIdOfNode } from './graph.ts';
 import { authorDot, escapeHtml, htmlElement, icon, keyCap } from './markup.ts';
@@ -8,11 +8,11 @@ import { PhaseGate } from './phaseGate.ts';
 import { mountThemeControl } from './theme.ts';
 import { ResearchPanel } from './research.ts';
 import { renderPlan } from './plan.ts';
+import { ModelView } from './model/ModelView.ts';
 
 const freshMilliseconds = 4000;
 const hoverReleaseMilliseconds = 220;
 const toastMilliseconds = 5000;
-const phaseOrder: Phase[] = ['explore', 'decide', 'plan'];
 const zoomStep = 1.25;
 
 // Every shortcut sits under the left hand, so the right hand can stay on the mouse.
@@ -53,6 +53,8 @@ interface PageState {
   listsOpen:        boolean;
   drafts:           Map<string, string>;
   shownPhase:       Phase | null;
+  /** How many phases the keys panel lists; the Model step adds one. */
+  helpedPhaseCount: number;
 }
 
 const state: PageState = {
@@ -70,6 +72,7 @@ const state: PageState = {
   listsOpen:        false,
   drafts:           new Map<string, string>(),
   shownPhase:       null,
+  helpedPhaseCount: 0,
 };
 
 let hoverReleaseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -86,14 +89,15 @@ const emptyState = requireElement('empty-state');
 const decideView = requireElement('decide-view');
 const planView = requireElement('plan-view');
 const graphCard = requireElement('graph-card');
-const phaseGate = new PhaseGate();
+const modelView = new ModelView({ container: requireElement('model-view'), showFailure: (message) => showToast(message, { error: true }) });
+const phaseGate = new PhaseGate(() => void modelView.draftDecisions());
 const researchPanel = new ResearchPanel();
 const detailPanel = new DetailPanel();
 
 for (const phaseButton of document.querySelectorAll<HTMLElement>('.phase[data-phase]')) {
-  const phase = phaseOrder.find((candidate) => candidate === phaseButton.dataset.phase);
+  const phase = PHASES.find((candidate) => candidate === phaseButton.dataset.phase);
 
-  if (phase) phaseButton.addEventListener('click', () => requestPhase(phase));
+  if (phase) phaseButton.addEventListener('click', () => void requestPhase(phase));
 }
 
 const findBox = buildFindBox();
@@ -203,9 +207,15 @@ function phaseContext(): PhaseContext {
 
 function renderPhase(board: LiveBoard): void {
   document.body.dataset.phase = board.phase;
+  const visiblePhases = visiblePhasesOf(board);
 
   for (const phaseButton of document.querySelectorAll<HTMLElement>('.phase[data-phase]')) {
     const active = phaseButton.dataset.phase === board.phase;
+    const position = visiblePhases.findIndex((phase) => phase === phaseButton.dataset.phase);
+    const phaseKey = phaseButton.querySelector('kbd');
+    phaseButton.hidden = position < 0;
+
+    if (phaseKey) phaseKey.textContent = String(position + 1);
     phaseButton.classList.toggle('active', active);
     phaseButton.setAttribute('aria-pressed', String(active));
   }
@@ -214,6 +224,7 @@ function renderPhase(board: LiveBoard): void {
   planView.hidden = board.phase !== 'plan';
   graphCard.hidden = board.phase !== 'explore';
 
+  modelView.receive(board);
   phaseGate.refresh(board, (actions) => void act(actions));
   researchPanel.render(board);
   detailPanel.render(board);
@@ -221,6 +232,11 @@ function renderPhase(board: LiveBoard): void {
   if (board.phase === 'decide') renderDecide(decideView, phaseContext());
 
   if (board.phase === 'plan') renderPlan(planView, phaseContext());
+
+  if (state.helpedPhaseCount !== visiblePhases.length) {
+    state.helpedPhaseCount = visiblePhases.length;
+    renderHelp(board.phase);
+  }
 
   if (state.shownPhase !== board.phase) {
     state.shownPhase = board.phase;
@@ -582,12 +598,15 @@ function renderHelp(phase: Phase = state.board?.phase ?? 'explore'): void {
   const rows = (entries: [string[], string][]) =>
     `<dl>${entries.map(([keys, meaning]) => `<dt>${keys.map(keyCap).join(' ')}</dt><dd>${meaning}</dd>`).join('')}</dl>`;
 
-  const everywhere = `<section><h3>Everywhere</h3>${rows([[['1', '2', '3'], 'Explore, Decide, Plan'], [['Esc'], 'Back out'], [['?'], 'These keys']])}</section>`;
+  const phases = visiblePhasesOf(state.board);
+
+  const everywhere = `<section><h3>Everywhere</h3>${rows([[phases.map((_, index) => String(index + 1)), phases.map((visiblePhase) => phaseTitles[visiblePhase]).join(', ')], [['Esc'], 'Back out'], [['?'], 'These keys']])}</section>`;
 
   const sections: Record<Phase, string> = {
     explore: `<section><h3>On a balloon</h3>${rows([[['D'], 'Out of scope'], [['A'], 'Park'], [['X'], 'Delete from the board'], [['C'], 'Pin as central'], [['E'], 'Rename'], [['G'], 'Merge the selected'], [['F'], 'Fold or open a cluster']])}</section>
       <section><h3>Claude’s proposals</h3>${rows([[['T'], 'Pull a possibility in'], [['D'], 'Accept a cut'], [['V'], 'Keep'], [['R'], 'Restore from a list']])}</section>
       <section><h3>Graph</h3>${rows([[['Type'], 'Find a balloon'], [['Shift'], 'Click to select two'], [['W'], 'Fit to view'], [['Q'], 'Open or fold the lists'], [['Z'], 'Undo']])}</section>`,
+    model:  `<section><h3>Modelling</h3>${rows([[['Tab'], 'Indent the code'], [['Shift', 'Tab'], 'Take the indent off'], [['⌘', 'Enter'], 'Model what is said'], [['Esc'], 'Leave a field'], [['Z'], 'Undo, outside a field']])}</section>`,
     decide: `<section><h3>Deciding</h3>${rows([[['Click'], 'Choose an option, again to undo'], [['Tab'], 'Type your remark or answer'], [['Enter'], 'Next: send and go on'], [['Shift', 'Enter'], 'New line in the remark']])}</section>`,
     plan:   `<section><h3>The plan</h3>${rows([[['+'], 'Comment on the part under the pointer'], [['Enter'], 'Send the comment'], [['Click'], 'Open a #D or #R citation']])}</section>`,
   };
@@ -608,13 +627,17 @@ function handleKey(event: KeyboardEvent): void {
   if (key === '?' || key === '`') return consume(event, () => toggleHelp());
 
   if (key === 'Escape') return consume(event, () => backOut());
+
+  if (modelView.isAsking()) return;
   const phase = state.board?.phase;
 
-  const chosenPhase = phaseOrder[Number(key) - 1];
+  const chosenPhase = visiblePhasesOf(state.board)[Number(key) - 1];
 
-  if (/^[1-3]$/.test(key) && chosenPhase && chosenPhase !== phase) return consume(event, () => requestPhase(chosenPhase));
+  if (chosenPhase && chosenPhase !== phase) return consume(event, () => void requestPhase(chosenPhase));
 
   if (phase === 'plan') return;
+
+  if (phase === 'model' && key === 'z') return consume(event, () => undo());
 
   if (phase === 'decide' && state.board?.decisionsStarted) {
 
@@ -692,11 +715,20 @@ function consume(event: KeyboardEvent, action: () => void): void {
   action();
 }
 
-function requestPhase(phase: Phase): void {
+/** The Model step is optional: it has a tab, and a key, only once it was asked for. */
+function visiblePhasesOf(board: LiveBoard | null): Phase[] {
+  return PHASES.filter((phase) => phase !== 'model' || board?.modelStarted);
+}
+
+async function requestPhase(phase: Phase): Promise<void> {
+  await modelView.flush();
+
   if (state.board) phaseGate.request(phase, state.board, (actions) => void act(actions));
 }
 
 function backOut(): void {
+  if (modelView.isAsking()) return modelView.stopAsking();
+
   if (phaseGate.isOpen()) return phaseGate.close();
 
   if (researchPanel.isOpen()) return researchPanel.close();
@@ -806,8 +838,16 @@ function mergeSelected(): void {
 
 function undo(): void {
   sendUndo()
-    .then(() => showToast('Undone'))
+    .then(({ undone, keptIn, summaries }) => {
+      if (!undone) showToast(sentenceOf(summaries.join('; ')), { error: true });
+      else showToast(keptIn.length > 0 ? `Undone, except what changed since in ${keptIn.join(', ')}` : 'Undone');
+    })
     .catch((error: Error) => showToast(error.message, { error: true }));
+}
+
+/** The history tells what happened from halfway a sentence; on screen it stands alone. */
+function sentenceOf(summary: string): string {
+  return summary.charAt(0).toUpperCase() + summary.slice(1);
 }
 
 async function act(actions: Action[], toastMessage?: string): Promise<void> {

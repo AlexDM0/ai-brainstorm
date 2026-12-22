@@ -1,0 +1,102 @@
+import type { ChangedLine } from './@types/SourceLineTypes.ts';
+import { declaredName } from './DeclaredName.ts';
+import { NestingUtil } from './utils/NestingUtil.ts';
+
+export interface ContextResemblance {
+  score: number;
+  /** All lines of the context, right above the spot and with nothing between. */
+  exact: boolean;
+}
+
+/** Fewer lines than this in a context means that the source starts right above them. */
+export const USUAL_CONTEXT_LINES = 4;
+const REACH_IN_LINES = 3;
+const LINE_WEIGHT = 1;
+const WEAK_LINE_WEIGHT = 0.25;
+const PENALTY_PER_LINE = 0.01;
+const MAXIMUM_PENALTY = 0.1;
+const SHARE_TO_EXCEED = 0.5;
+const REQUIRED_LINES_IN_RENAMED_MODEL = 2;
+const START_OF_SOURCE = Symbol('start of source');
+
+type ContextLine = string | typeof START_OF_SOURCE;
+
+type LineAbove = (offset: number) => ContextLine | undefined;
+
+/**
+ * Compares the context of a line with what is above a spot, past lines that were inserted, edited or deleted since.
+ * Null when it is not the spot: the nearest line they share is in another block, or they share too little.
+ */
+export function contextResemblanceOf(line: ChangedLine, unchangedAbove: string[], isAdded: boolean): ContextResemblance | null {
+  const context: ContextLine[] = line.before.length < USUAL_CONTEXT_LINES ? [START_OF_SOURCE, ...line.before] : [...line.before];
+  const lineAbove: LineAbove = (offset) => (offset === unchangedAbove.length ? START_OF_SOURCE : unchangedAbove[unchangedAbove.length - 1 - offset]);
+  let missed: string[] = [];
+  let offset = 0;
+  let score = 0;
+  let total = 0;
+  let sharedLines = 0;
+  let anchored = false;
+  let exact = true;
+  let missesDeclaration = false;
+
+  for (const contextLine of context.reverse()) {
+    const weight = weightOf(contextLine);
+    const found: number | null = anchored ? offsetNearby(lineAbove, offset, contextLine) : offsetInSameBlock(lineAbove, contextLine, missed);
+
+    total += weight;
+
+    if (found === null) {
+      exact = false;
+
+      if (contextLine === START_OF_SOURCE) continue;
+      missed.push(contextLine);
+      missesDeclaration ||= declaredName(contextLine) !== null;
+      continue;
+    }
+
+    const isContextItself = missed.includes(line.text) || (!line.text.trim() && found > 0);
+
+    if (!anchored && isAdded && isContextItself) return null;
+    exact &&= found === offset;
+    score += weight - Math.min(Math.abs(found - offset - missed.length) * PENALTY_PER_LINE, MAXIMUM_PENALTY);
+
+    if (weight === LINE_WEIGHT) sharedLines += 1;
+    offset = found + 1;
+    missed = [];
+    anchored = true;
+  }
+
+  // Taking a line out of the wrong model costs more than leaving it, so a model with another name needs more proof.
+  if (isAdded && missesDeclaration && sharedLines < REQUIRED_LINES_IN_RENAMED_MODEL) return null;
+
+  return anchored && score > total * SHARE_TO_EXCEED ? { score, exact } : null;
+}
+
+function offsetNearby(lineAbove: LineAbove, from: number, contextLine: ContextLine): number | null {
+  for (let offset = from; offset <= from + REACH_IN_LINES; offset++) if (lineAbove(offset) === contextLine) return offset;
+
+  return null;
+}
+
+/** The nearest such line, unless the brackets on the way to it differ from those on the context lines missed so far. */
+function offsetInSameBlock(lineAbove: LineAbove, contextLine: ContextLine, missed: string[]): number | null {
+  const expected = missed.reduce((below, text) => NestingUtil.stack(NestingUtil.nestingOf(text), below), NestingUtil.FLAT);
+  let passed = NestingUtil.FLAT;
+  let offset = 0;
+
+  for (let candidate = lineAbove(offset); candidate !== undefined; candidate = lineAbove(++offset)) {
+    if (candidate === contextLine && passed.net === expected.net && passed.lowest >= expected.lowest) return offset;
+
+    if (candidate === START_OF_SOURCE) return null;
+    passed = NestingUtil.stack(NestingUtil.nestingOf(candidate), passed);
+
+    if (passed.net > Math.max(expected.net, 0)) return null;
+  }
+
+  return null;
+}
+
+/** Blank lines and brackets are everywhere, and the start of the source moves with each model added on top. */
+function weightOf(contextLine: ContextLine): number {
+  return contextLine !== START_OF_SOURCE && /[\p{L}\p{N}]/u.test(contextLine) ? LINE_WEIGHT : WEAK_LINE_WEIGHT;
+}

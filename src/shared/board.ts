@@ -1,3 +1,5 @@
+import type { ChangedLine } from '../lib/source-lines/SourceLinesInterface.ts';
+
 export type Author = 'owner' | 'claude';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -63,9 +65,43 @@ export interface Cluster {
   revision: number;
 }
 
-export type Phase = 'explore' | 'decide' | 'plan';
+/** In the order of the tabs. */
+export const PHASES = ['explore', 'model', 'decide', 'plan'] as const;
 
-export const phaseTitles: Record<Phase, string> = { explore: 'Explore', decide: 'Decide', plan: 'Plan' };
+export type Phase = (typeof PHASES)[number];
+
+export const phaseTitles: Record<Phase, string> = { explore: 'Explore', model: 'Model', decide: 'Decide', plan: 'Plan' };
+
+/** waiting: User said it, Claude has not modelled it yet. proposed: in the source, not kept or undone yet. */
+export type SketchChangeState = 'waiting' | 'proposed' | 'kept' | 'undone';
+
+/** Something said about a sketch, and what Claude made of it. */
+export interface SketchChange {
+  /** `M1`, `M2`, … across all sketches, never reused. */
+  id:      string;
+  /** User's words; null when Claude changed the sketch from the conversation in the chat. */
+  said:    string | null;
+  /** The model User had selected while saying it. */
+  about:   string | null;
+  state:   SketchChangeState;
+  /** What Claude did, in one line. */
+  result:  string | null;
+  added:   ChangedLine[];
+  removed: ChangedLine[];
+}
+
+/** A named set of models, written as TypeScript-flavoured pseudocode. */
+export interface Sketch {
+  id:              string;
+  name:            string;
+  /** What other sketches write before the dot to refer to a model in this one: `LearningLoop` in `LearningLoop.Lesson`. */
+  codeName:        string;
+  source:          string;
+  changes:         SketchChange[];
+  revision:        number;
+  /** The `editId`s of the last edits the server took in, so a sender that lost the answer knows its edit landed. */
+  acceptedEditIds: string[];
+}
 
 /**
  * proposed: on Claude's list before deciding starts. open: waiting to be argued and answered. answered: User answered,
@@ -204,7 +240,7 @@ export interface HistoryEntry {
 }
 
 export interface Removal {
-  kind:     'idea' | 'link' | 'cluster' | 'decision';
+  kind:     'idea' | 'link' | 'cluster' | 'decision' | 'sketch';
   id:       string;
   revision: number;
 }
@@ -225,6 +261,11 @@ export interface Board {
   links:                 Link[];
   clusters:              Cluster[];
   decisions:             Decision[];
+  /** Modelling the data is optional: its tab shows only once User asked for it. */
+  modelStarted:          boolean;
+  sketches:              Sketch[];
+  /** How many `M` ids were given out, so the id of a removed or undone change is never given out again. */
+  sketchChangeCount:     number;
   plan:                  Plan | null;
   ending:                string | null;
   research:              Research[];
@@ -290,7 +331,17 @@ export type Action =
   | { type: 'removeDecision'; decision: string }
   | { type: 'confirmCurrent'; decisions: string[] }
   | { type: 'startDeciding' }
-  | { type: 'requestDecisionList' }
+  | { type: 'requestDecisionList'; openPoints?: string[] }
+  | { type: 'startModelling' }
+  | { type: 'addSketch'; name?: string; source?: string }
+  | { type: 'renameSketch'; sketch: Reference; name: string }
+  | { type: 'duplicateSketch'; sketch: Reference }
+  | { type: 'removeSketch'; sketch: Reference }
+  | { type: 'editSketch'; sketch: Reference; source: string; basedOn: number; editId?: string }
+  | { type: 'sayAboutSketch'; sketch: Reference; said: string; about?: string | null }
+  | { type: 'proposeSketchChange'; sketch: Reference; source: string; basedOn: number; result: string; change?: string }
+  | { type: 'keepSketchChange'; change: string }
+  | { type: 'undoSketchChange'; change: string }
   | { type: 'requestPlan' }
   | { type: 'setPlanProgress'; step: string | null }
   | { type: 'commentOnPlan'; blockIndex: number; excerpt: string; text: string }
@@ -319,6 +370,7 @@ export interface ChangesSince {
   links:     Link[];
   clusters:  Cluster[];
   decisions: Decision[];
+  sketches:  Sketch[];
   phase:     Phase;
   plan:      Plan | null;
   ending:    string | null;
@@ -340,12 +392,15 @@ export function normalizeBoard(stored: Partial<Board> & { revision: number; topi
     links:                 [],
     clusters:              [],
     decisions:             [],
+    modelStarted:          false,
+    sketchChangeCount:     0,
     plan:                  null,
     ending:                null,
     research:              [],
     history:               [],
     removals:              [],
     ...stored,
+    sketches:              (stored.sketches ?? []).map((sketch) => ({ ...sketch, acceptedEditIds: sketch.acceptedEditIds ?? [] })),
     // Settled was a holding list in earlier boards; agreement now happens in Decide, so its ideas return to the graph.
     ideas:                 (stored.ideas ?? []).map((idea) => (String(idea.place) === 'settled' ? { ...idea, place: 'board' } : idea)),
   };
@@ -359,6 +414,13 @@ export interface DecisionProgress {
 export interface ActionResult {
   revision:  number;
   summaries: string[];
+}
+
+/** `undone` is false when everything the action did has changed since, so that nothing was taken back. */
+export interface UndoResult extends ActionResult {
+  undone: boolean;
+  /** The names of the sketches where part of the action stayed, because it has changed since. */
+  keptIn: string[];
 }
 
 export function isHoldingPlace(place: IdeaPlace): place is HoldingPlace {

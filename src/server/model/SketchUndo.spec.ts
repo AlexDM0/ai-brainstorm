@@ -1,0 +1,97 @@
+import { describe, expect, test } from 'bun:test';
+import { type Sketch, normalizeBoard } from '../../shared/board.ts';
+import { sketchUndoStepFor, undoSketchStep } from './SketchUndo.ts';
+
+/**
+ * Taking one of User's actions back out of sketches that moved on. The cases are the ones where restoring the old sketch whole
+ * would lose something: Claude changed other lines, the same line, a name, or removed the sketch.
+ */
+
+function sketch(id: string, source: string, content: Partial<Sketch> = {}): Sketch {
+  return { id, name: id, codeName: id, source, changes: [], revision: 1, acceptedEditIds: [], ...content };
+}
+
+function transactionOn(sketches: Sketch[]) {
+  const board = normalizeBoard({ revision: 3, topic: 'Example topic', modelStarted: true, sketches: structuredClone(sketches) });
+  const touched: string[] = [];
+
+  return { board, touched, actor: 'owner' as const, touch: (_kind: 'sketch', id: string) => void touched.push(id), sourceAt: () => null, codeNamesAt: () => new Map<string, string>(), sharedCodeNamesAt: () => new Set<string>() };
+}
+
+const lines = (...texts: string[]) => texts.join('\n');
+
+describe('undoSketchStep', () => {
+  test('gives the source from before the action when nothing changed since', () => {
+    const before = [sketch('Loop', 'one')];
+    const after = [sketch('Loop', 'two')];
+    const transaction = transactionOn(after);
+
+    expect(undoSketchStep(transaction, sketchUndoStepFor(before, after, ['Loop']))).toEqual([]);
+    expect(transaction.board.sketches).toEqual(before);
+  });
+
+  test('takes out only the lines of the action when other lines changed since', () => {
+    const before = [sketch('Loop', lines('a', 'b', 'c', 'd'))];
+    const after = [sketch('Loop', lines('typed', 'b', 'c', 'd'))];
+    const transaction = transactionOn([sketch('Loop', lines('typed', 'b', 'c', 'proposed'))]);
+
+    expect(undoSketchStep(transaction, sketchUndoStepFor(before, after, ['Loop']))).toEqual(['Loop']);
+    expect(transaction.board.sketches[0]?.source).toBe(lines('a', 'b', 'c', 'proposed'));
+  });
+
+  test('leaves a line that changed again since, and then touches nothing', () => {
+    const step = sketchUndoStepFor([sketch('Loop', 'a')], [sketch('Loop', 'typed')], ['Loop']);
+    const transaction = transactionOn([sketch('Loop', 'proposed')]);
+
+    expect(undoSketchStep(transaction, step)).toEqual(['Loop']);
+    expect(transaction.board.sketches[0]?.source).toBe('proposed');
+    expect(transaction.touched).toEqual([]);
+  });
+
+  test('keeps an added sketch that changed since, and removes one that did not', () => {
+    const after = [sketch('Loop', ''), sketch('Plan', '')];
+    const transaction = transactionOn([sketch('Loop', 'proposed'), sketch('Plan', '', { revision: 2 })]);
+
+    expect(undoSketchStep(transaction, sketchUndoStepFor([], after, ['Loop', 'Plan']))).toEqual(['Loop']);
+    expect(transaction.board.sketches.map((remaining) => remaining.id)).toEqual(['Loop']);
+  });
+
+  test('puts a removed sketch back in its place, with a free code name when its own was taken', () => {
+    const before = [sketch('First', ''), sketch('Second', 'kept'), sketch('Third', '')];
+    const after = [sketch('First', ''), sketch('Third', '')];
+    const transaction = transactionOn([...after, sketch('Fourth', '', { codeName: 'Second' })]);
+    undoSketchStep(transaction, sketchUndoStepFor(before, after, ['Second']));
+
+    expect(transaction.board.sketches.map((present) => [present.id, present.codeName])).toEqual([
+      ['First', 'First'], ['Second', 'Second2'], ['Third', 'Third'], ['Fourth', 'Second'],
+    ]);
+  });
+
+  test('does not bring back a sketch that Claude removed since', () => {
+    const transaction = transactionOn([]);
+
+    expect(undoSketchStep(transaction, sketchUndoStepFor([sketch('Loop', 'a')], [sketch('Loop', 'b')], ['Loop']))).toEqual(['Loop']);
+    expect(transaction.board.sketches).toEqual([]);
+  });
+
+  test('undoing a rename leaves a reference that was written after it', () => {
+    const before = [sketch('Loop', ''), sketch('Plan', 'type A = Loop.Lesson')];
+    const after = [sketch('Loop', '', { name: 'Study', codeName: 'Study' }), sketch('Plan', 'type A = Study.Lesson')];
+    const transaction = transactionOn([...after, sketch('Later', 'type B = Study.Lesson')]);
+
+    expect(undoSketchStep(transaction, sketchUndoStepFor(before, after, ['Loop', 'Plan']))).toEqual([]);
+    expect(transaction.board.sketches.map((present) => present.source)).toEqual(['', 'type A = Loop.Lesson', 'type B = Study.Lesson']);
+    expect(transaction.board.sketches[0]).toMatchObject({ name: 'Loop', codeName: 'Loop' });
+  });
+
+  test('an older step restores references under the code name of today', () => {
+    const before = [sketch('Loop', ''), sketch('Plan', 'type A = Loop.Lesson')];
+    const after = [sketch('Loop', ''), sketch('Plan', '')];
+    const renamed = [sketch('Loop', '', { codeName: 'Study' }), sketch('Plan', '')];
+    const step = sketchUndoStepFor(before, after, ['Plan']);
+    const transaction = transactionOn(renamed);
+    undoSketchStep(transaction, step);
+
+    expect(transaction.board.sketches[1]?.source).toBe('type A = Study.Lesson');
+  });
+});

@@ -1,0 +1,90 @@
+import { describe, expect, test } from 'bun:test';
+import { changedLines } from './ChangedLines.ts';
+import { locateAddedLines, revertLines } from './RevertLines.ts';
+import { createSeededRandom } from './testing/SeededRandom.ts';
+
+/**
+ * The promise that matters: a change can always be taken back exactly while nobody edited after it. Random sources from
+ * very few different lines are the hard case, since `}` and `id: string` then have look-alikes everywhere.
+ */
+
+const REPEATED_LINES = ['interface A {', 'interface B {', '  id: string', '  text: string', '  at: {', '}', '', '\r'];
+const RANDOM_ROUNDS = 4000;
+const LONGEST_RANDOM_SOURCE_LINES = 14;
+
+function randomLines(random: (limit: number) => number, vocabularySize: number): string[] {
+  return Array.from({ length: random(LONGEST_RANDOM_SOURCE_LINES) }, () => REPEATED_LINES[random(vocabularySize)] ?? '');
+}
+
+function takeBack(before: string, after: string): string {
+  const { added, removed } = changedLines(before, after);
+
+  return revertLines(after, added, removed);
+}
+
+describe('changedLines', () => {
+  test('gives the unchanged lines above a change, nearest last', () => {
+    const before = 'interface Run {\n  id: string\n  minutes: number\n}';
+    const after = 'interface Run {\n  id: string\n  project: string\n  stages: Stage[]\n}';
+
+    expect(changedLines(before, after)).toEqual({
+      added: [
+        { text: '  project: string', before: ['interface Run {', '  id: string'] },
+        { text: '  stages: Stage[]', before: ['interface Run {', '  id: string'] },
+      ],
+      removed: [{ text: '  minutes: number', before: ['interface Run {', '  id: string'] }],
+    });
+  });
+
+  test('finds no change between equal sources', () => {
+    expect(changedLines('a\nb', 'a\nb')).toEqual({ added: [], removed: [] });
+  });
+
+  test('keeps the context short where a few lines are enough', () => {
+    const before = Array.from({ length: 50 }, (_, index) => `  field${index}: string`).join('\n');
+    const { added } = changedLines(before, `${before}\n  last: string`);
+
+    expect(added.map(({ before: context }) => context.length)).toEqual([4]);
+  });
+
+  test('takes in more context where the same few lines occur twice', () => {
+    const block = 'a\nb\nc\nd\n';
+    const after = `${block}}\n${block}}\nend`;
+    const { added } = changedLines(`${block}}\n${block}end`, after);
+
+    expect(added[0]?.before.length).toBeGreaterThan(4);
+    expect(locateAddedLines(after, added)).toEqual([9]);
+  });
+
+  test.each([
+    ['', 'interface A {\n}'],
+    ['interface A {\n}', ''],
+    ['a\n', 'a'],
+    ['a', '\na'],
+    ['a\nb', 'x\ny\na\nb'],
+    ['a\nb', 'a\nb\nx\n'],
+    ['}\n}\n}', '}'],
+    ['}', '}\n}\n}'],
+    ['a\r\nb\r\n', 'a\r\nc\r\nb\r\n'],
+  ])('can be taken back exactly from %j to %j', (before, after) => {
+    expect(takeBack(before, after)).toBe(before);
+  });
+
+  test('can always be taken back exactly, whatever lines repeat', () => {
+    const random = createSeededRandom(20261222);
+
+    for (let round = 0; round < RANDOM_ROUNDS; round++) {
+      const vocabularySize = 1 + random(REPEATED_LINES.length);
+      const beforeLines = randomLines(random, vocabularySize);
+      const afterLines = random(2) ? randomLines(random, vocabularySize) : [...beforeLines];
+
+      for (let edit = random(4); edit > 0; edit--) afterLines.splice(random(afterLines.length + 1), random(3), ...randomLines(random, vocabularySize).slice(0, 3));
+      const before = beforeLines.join('\n');
+      const after = afterLines.join('\n');
+      const { added } = changedLines(before, after);
+
+      expect({ before, after, reverted: takeBack(before, after) }).toEqual({ before, after, reverted: before });
+      expect(locateAddedLines(after, added)).toHaveLength(added.length);
+    }
+  });
+});

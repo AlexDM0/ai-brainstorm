@@ -12,7 +12,8 @@ the board's server writing `board.json` is not Claude writing files.
 
 The board is a prototype served by the `brainstorm` command (`brainstorm help` names its folder; `docs/reference.md`
 there has the full API). It has three phases, matching brainstorm's: Explore (the graph), Decide (the drill-down) and Plan
-(the plan document).
+(the plan document). Between Explore and Decide sits an optional step, Model (sketches of the data), which exists only
+once User asks for it.
 
 ## Starting the board
 
@@ -32,8 +33,9 @@ Before the first reply of the session:
    The topic is the question the session is about, in User's words, sentence case, as one line.
 3. Start the change watcher with the `Monitor` tool: `brainstorm watch <port>`,
    with the longest timeout, and start it again each time it expires. It polls the board without costing tokens and
-   prints a line only when User presses a request button on the page: "Draft the decisions", and Next on a decision
-   (User's answer). Ordinary edits never wake Claude.
+   prints a line only when User asks Claude for something on the page: to model the data, something said about a
+   sketch, "Draft the decisions", Next on a decision (User's answer), Go to Plan, or a comment on the plan. Ordinary
+   edits, typing in a sketch included, never wake Claude.
 4. Tell User in one line where the board is (`http://localhost:<port>`), and that changes they make there reach you
    when they say so. Nothing else about the board in that turn.
 
@@ -105,6 +107,8 @@ answering, then answer as brainstorm says for the same thing said in words:
 - **Asked for the decision list** (`asked Claude to draft the decision list`): User pressed "Draft the decisions" on
   the page, which shows a spinner until the list arrives. That is User starting the drill-down: draft the list now, as
   "Drilling down on the board" says.
+- **Asked to model the data** (`asked Claude to model the data`) or **said something about a sketch** (`said M3 about
+  the sketch …`): act as "Modelling the data on the board" says.
 - **Deleted** ideas are gone on purpose: User did not want them on the board at all. Do not add one back unless
   User brings it up again.
 - **Pinned** is User naming the idea as central: take it as the centre of the reading from now on.
@@ -135,13 +139,78 @@ A decision's card shows the research on its point; the plan cites research as `#
 Once the plan is written, have a separate subagent review it the same way (`startReview` / `completeReview` with
 target `plan`), and rewrite the plan in place with what it finds.
 
+## Modelling the data on the board
+
+Optional, and only when User asks for it, on the page or in the chat; Claude may mention once that it exists when the
+talk turns to what the data looks like, and never starts it unasked. It holds any number of sketches, each with any number
+of models in TypeScript-flavoured pseudocode: `interface`, `type`, primitives, unions, literals, arrays, optional fields.
+It is never run, so readable wins over complete.
+
+**Starting.** User asking on the page arrives as `asked Claude to model the data`; the step is then open, with an empty
+"Sketch 1". When User asks in the chat, send `startModelling` first. Then name the sketch after its subject and propose a
+first version of what the conversation already said about the data; when it said nothing yet, ask User in the chat
+instead. A sketch made in the same request has revision 0; when User opened the step, leave
+`startModelling` out and use the revision "Sketch 1" has:
+
+```bash
+curl -s localhost:4400/api/actions -H 'Content-Type: application/json' --data-binary @- <<'JSON'
+[
+  {"type": "startModelling"},
+  {"type": "renameSketch", "sketch": "Sketch 1", "name": "Learning loop"},
+  {"type": "proposeSketchChange", "sketch": "Learning loop", "basedOn": 0, "result": "Lesson with a status; how long to keep it is open",
+   "source": "interface Lesson {\n  title: string\n  status: \"draft\" | \"checked\"\n  keepFor: ? // User has not said\n}"}
+]
+JSON
+```
+
+**Answering what User said.** It arrives as `said M3 about the sketch "Learning loop" (sketch id learning-loop), with the
+model Lesson selected: "…"`, and the page shows it as waiting until Claude answers:
+
+1. Read the sketch as it is now, never from memory, since User types in it too:
+
+   ```bash
+   curl -s localhost:4400/api/board | jq '.sketches[] | select(.id == "learning-loop") | {revision, source, changes}'
+   ```
+2. Send the whole new source, with that `revision` as `basedOn`, the `change` it answers, and `result`: one line on what
+   changed. Leave every line the words do not touch exactly as it is; the page marks the lines that differ.
+
+   ```bash
+   curl -s localhost:4400/api/actions -H 'Content-Type: application/json' --data-binary @- <<'JSON'
+   [{"type": "proposeSketchChange", "sketch": "learning-loop", "change": "M3", "basedOn": 42, "result": "Lesson has an author; added Person for it",
+     "source": "interface Lesson {\n  title: string\n  author: Person\n}\n\ninterface Person {\n  name: string\n}"}]
+   JSON
+   ```
+3. What User typed meanwhile is merged with it. A 400 that the sketch is newer than `basedOn` means User changed the same
+   lines: read it again, put the change on top of the
+   new source, and send that. Never resend the old source with a new number: it would wipe out what User typed.
+
+Several waiting changes are answered one by one, each on a fresh read. A question about the sketch gets the same source
+back with the answer as `result`. For a change that comes out of the chat, leave `change` out.
+
+- **What User left open** becomes `?` in place of the type, with a short comment on that line when there is something to
+  say about it (`keepFor: ? // days, or until replaced`). Never guess a type to fill the gap.
+- **Never invent fields** User did not imply. When the model cannot do without one, add it and name it in the `result`.
+- **References.** A model in another sketch is written with that sketch's `codeName`: `LearningLoop.Lesson`. A bare name
+  means this sketch. Refer to a model rather than copy it. Renaming a sketch rewrites the references to it.
+- **A second sketch** (`addSketch`, `duplicateSketch`) is for another subject, or for a competing shape of the same data.
+  Name competing ones for what sets them apart.
+- **Keep and undo** are User's verdict (`kept M3 …`, `undid M3 …`). Do not send them, and do not propose an undone change
+  again unless User comes back to it.
+- Say nothing in the chat about a change the page already shows; speak only when it raises a question.
+
+Moving on is User's: "Draft the decisions" on the page, or in words. Open points and competing sketches then feed the
+decision list, as below. The settled models belong in the plan, as a code block.
+
 ## Drilling down on the board
 
 The drill-down runs as brainstorm says, in the chat, and the board mirrors it in its Decide phase. User moves the
 phase, by tab or in words; when User says to start deciding and the board is not in Decide yet, send `setPhase`.
 
 - **The list.** Draw it from the board: each red line (`kind: "redLine"`, its two ideas as `sources`) and each
-  contested or proposed-cut idea (`kind: "contested"`). Working assumptions are not decision points, unlike in
+  contested or proposed-cut idea (`kind: "contested"`). When there are sketches, read them too: each open point (a
+  `?`; the watcher line names them as `Learning loop · Lesson.keepFor`) and each set of competing sketches, with a
+  sketch per option, becomes a point (`kind: "contested"`), unless its answer changes nothing. Once settled, bring the
+  sketch in line with `proposeSketchChange`. Working assumptions are not decision points, unlike in
   brainstorm: keep them in the background and write them into the plan as part of its text, not as a list. Send it
   with `proposeDecisions`: deciding starts at once, with the first point in focus. Unlike brainstorm, there is no
   correction pass first; a point framed wrong is reworded, split or dropped when User says so on reaching it.

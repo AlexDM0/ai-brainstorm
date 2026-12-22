@@ -4,14 +4,14 @@ import {
   type DecisionContent,
   type DecisionKind,
   type DecisionOption,
-  type Phase,
+  PHASES,
   phaseTitles,
 } from '../shared/board.ts';
 import { BoardActionError, type Transaction, requireText } from './boardStore.ts';
+import { SketchWordingUtil } from './model/utils/SketchWordingUtil.ts';
 import { applyResearchAction } from './researchActions.ts';
 
 const assumptionsIdentifier = 'A';
-const phases: Phase[] = ['explore', 'decide', 'plan'];
 const decisionKinds: DecisionKind[] = ['redLine', 'contested', 'assumptions', 'raised'];
 
 export function applyDecisionAction(transaction: Transaction, action: Action): void {
@@ -20,7 +20,9 @@ export function applyDecisionAction(transaction: Transaction, action: Action): v
 
   switch (action.type) {
     case 'setPhase': {
-      if (!phases.includes(action.phase)) throw new BoardActionError(`Unknown phase "${action.phase}"`);
+      if (!PHASES.includes(action.phase)) throw new BoardActionError(`Unknown phase "${action.phase}"`);
+
+      if (action.phase === 'model' && !board.modelStarted) throw new BoardActionError(SketchWordingUtil.refusalSentence({ reason: 'modellingNotStarted' }));
       board.phase = action.phase;
       summaries.push(`moved the session to ${phaseTitles[action.phase]}`);
 
@@ -80,9 +82,11 @@ export function applyDecisionAction(transaction: Transaction, action: Action): v
     }
 
     case 'requestDecisionList': {
+      const openPoints = requireTexts(action.openPoints ?? [], 'openPoints');
+
       board.decisionListRequested = true;
       board.phase = 'decide';
-      transaction.requests.push('asked Claude to draft the decision list');
+      transaction.requests.push(`asked Claude to draft the decision list${openPoints.length ? `, with the open points of the sketches: ${openPoints.join('; ')}` : ''}`);
 
       return;
     }
@@ -425,6 +429,12 @@ function settleAssumptionsWhenDone(group: Decision): void {
   const pulledOut = group.assumptions.length - confirmed;
   group.state = 'decided';
   group.outcome = `${confirmed} confirmed${pulledOut ? `, ${pulledOut} pulled out to decide on their own` : ''}`;
+}
+
+function requireTexts(values: string[], fieldName: string): string[] {
+  if (!Array.isArray(values) || values.some((value) => String(value) !== value)) throw new BoardActionError(`"${fieldName}" must be a list of texts`);
+
+  return values.map((value) => requireText(value, fieldName));
 }
 
 function requireOption(decision: Decision, key: string): DecisionOption {

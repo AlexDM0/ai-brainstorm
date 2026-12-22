@@ -12,12 +12,20 @@ import {
   type LinkKind,
   type Reference,
   type Decision,
+  type Sketch,
+  type UndoResult,
   emptyBoard,
   normalizeBoard,
   placeTitles,
   possibilitiesLimit,
 } from '../shared/board.ts';
 import { applyDecisionAction } from './decisionActions.ts';
+import type { CodeNames, SketchAction } from './model/@types/SketchActionTypes.ts';
+import { applySketchAction, isSketchAction, requestIsAcceptedAlready } from './model/SketchActions.ts';
+import { SketchRefusedError } from './model/SketchRefusedError.ts';
+import { SketchSourceHistory } from './model/SketchSourceHistory.ts';
+import { type SketchUndoStep, extendUndoStep, sketchUndoStepFor, undoSketchStep } from './model/SketchUndo.ts';
+import { SketchWordingUtil } from './model/utils/SketchWordingUtil.ts';
 
 const historyLimit = 300;
 const removalLimit = 500;
@@ -26,15 +34,24 @@ const ideaPlaces: IdeaPlace[] = ['board', 'arrived', 'outOfScope', 'parked'];
 
 export class BoardActionError extends Error {}
 
-type EntityKind = 'idea' | 'link' | 'cluster' | 'decision';
+type EntityKind = 'idea' | 'link' | 'cluster' | 'decision' | 'sketch';
 
-type Entity = Idea | Link | Cluster | Decision;
+type Entity = Idea | Link | Cluster | Decision | Sketch;
 
 type EntityKey = `${EntityKind}:${string}`;
 
 interface UndoEntry {
   summary:      string;
   beforeImages: Map<EntityKey, Entity | null>;
+  /** Claude changes a sketch while User works in it, so a sketch is not restored whole from its before image. */
+  sketches:     SketchUndoStep;
+}
+
+/** The last history entry, while it is typing in one sketch that a next edit can join. */
+interface Typing {
+  actor:    Author;
+  sketchId: string;
+  revision: number;
 }
 
 /** Applies a list of actions to a working copy, recording what each touched, so the whole list lands or none of it. */
@@ -45,7 +62,7 @@ export class Transaction {
   /** Summaries of requests to Claude, kept apart so a watcher can wake Claude for these alone. */
   readonly requests:  string[] = [];
 
-  constructor(private readonly original: Board, readonly actor: Author) {
+  constructor(private readonly original: Board, readonly actor: Author, private readonly sketchSources: SketchSourceHistory) {
     this.board = structuredClone(original);
   }
 
@@ -87,6 +104,18 @@ export class Transaction {
     return decision;
   }
 
+  sourceAt(sketchId: string, revision: number): string | null {
+    return this.sketchSources.sourceAt(sketchId, revision);
+  }
+
+  codeNamesAt(revision: number): CodeNames {
+    return this.sketchSources.codeNamesAt(revision);
+  }
+
+  sharedCodeNamesAt(sketchId: string, revision: number): ReadonlySet<string> {
+    return this.sketchSources.sharedCodeNamesAt(sketchId, revision);
+  }
+
   touchIdea(idea: Idea): Idea {
     this.touch('idea', idea.id);
 
@@ -123,6 +152,8 @@ export class BoardStore {
   private board:              Board;
   private readonly undoStack: UndoEntry[] = [];
   private readonly listeners = new Set<(board: Board) => void>();
+  private typing:             Typing | null = null;
+  private readonly sketchSources = new SketchSourceHistory();
 
   constructor(private readonly filePath: string, initialTopic: string) {
     if (existsSync(filePath)) {
@@ -132,6 +163,8 @@ export class BoardStore {
     } else {
       this.board = emptyBoard(initialTopic);
     }
+
+    this.sketchSources.remember(this.board.sketches, this.board.revision);
 
     if (!existsSync(filePath)) this.save();
   }
@@ -161,6 +194,7 @@ export class BoardStore {
       links:     board.links.filter((link) => link.revision > since),
       clusters:  board.clusters.filter((cluster) => cluster.revision > since),
       decisions: board.decisions.filter((decision) => decision.revision > since),
+      sketches:  board.sketches.filter((sketch) => sketch.revision > since),
       research:  board.research.filter((item) => item.revision > since),
       phase:     board.phase,
       plan:      board.plan && board.plan.revision > since ? board.plan : null,
@@ -171,15 +205,32 @@ export class BoardStore {
 
   apply(actions: Action[], actor: Author): ActionResult {
     if (actions.length === 0) throw new BoardActionError('No actions given');
-    const transaction = new Transaction(this.board, actor);
+
+    if (requestIsAcceptedAlready(this.board.sketches, actions)) return { revision: this.board.revision, summaries: [] };
+    const transaction = new Transaction(this.board, actor, this.sketchSources);
 
     for (const action of actions) applyAction(transaction, action);
+    const sketchesBefore = this.board.sketches;
+    const touchedSketchIds = touchedIds(transaction, 'sketch');
+    const typedSketchId = actions.every((action) => action.type === 'editSketch') && touchedSketchIds.length === 1 ? touchedSketchIds[0] : undefined;
+    const typingContinues = typedSketchId !== undefined && this.isTyping(typedSketchId, actor);
+
+    if (typingContinues) transaction.board.history.pop();
     this.commit(transaction, transaction.summaries);
 
+    if (typedSketchId !== undefined) this.typing = { actor, sketchId: typedSketchId, revision: this.board.revision };
     const everySummary = [...transaction.summaries, ...transaction.requests];
+    // Starting the step is not an edit: undoing it would leave the Model tab without a sketch.
+    const isUndoable = actor === 'owner' && transaction.beforeImages.size > 0 && !actions.some((action) => action.type === 'startModelling');
 
-    if (actor === 'owner' && transaction.beforeImages.size > 0) {
-      this.undoStack.push({ summary: everySummary.join('; '), beforeImages: transaction.beforeImages });
+    if (typingContinues) {
+      this.extendTypingUndo(typedSketchId, actor);
+    } else if (isUndoable) {
+      this.undoStack.push({
+        summary:      everySummary.join('; '),
+        beforeImages: transaction.beforeImages,
+        sketches:     sketchUndoStepFor(sketchesBefore, this.board.sketches, touchedSketchIds),
+      });
 
       if (this.undoStack.length > undoLimit) this.undoStack.shift();
     }
@@ -187,15 +238,17 @@ export class BoardStore {
     return { revision: this.board.revision, summaries: everySummary };
   }
 
-  /** Restores every idea, link and cluster the owner's last action touched to how it was before that action. */
-  undo(): ActionResult {
+  /** Restores what the owner's last action touched to how it was before that action; in a sketch, later changes stay. */
+  undo(): UndoResult {
     const entry = this.undoStack.pop();
 
     if (!entry) throw new BoardActionError('Nothing to undo');
-    const transaction = new Transaction(this.board, 'owner');
+    const transaction = new Transaction(this.board, 'owner', this.sketchSources);
 
     for (const [key, beforeImage] of entry.beforeImages) {
       const [kind, id] = splitEntityKey(key);
+
+      if (kind === 'sketch') continue;
       transaction.touch(kind, id);
       const list = entityList(transaction.board, kind);
       const index = list.findIndex((entity) => entity.id === id);
@@ -209,10 +262,32 @@ export class BoardStore {
       }
     }
 
-    const summaries = [`undid: ${entry.summary}`];
+    const keptIn = undoSketchStep(transaction, entry.sketches);
+    const changedSince = keptIn.map((name) => `"${name}"`).join(', ');
+    const laterChangesNote = changedSince ? `; kept what changed since in ${changedSince}` : '';
+
+    const undone = transaction.beforeImages.size > 0 || !changedSince;
+
+    const summaries = [
+      undone ? `undid: ${entry.summary}${laterChangesNote}` : `could not undo, because ${changedSince} changed since: ${entry.summary}`,
+    ];
+
     this.commit(transaction, summaries);
 
-    return { revision: this.board.revision, summaries };
+    return { revision: this.board.revision, summaries, undone, keptIn };
+  }
+
+  private isTyping(sketchId: string, actor: Author): boolean {
+    const typing = this.typing;
+
+    return typing?.sketchId === sketchId && typing.actor === actor && this.board.history.at(-1)?.revision === typing.revision;
+  }
+
+  private extendTypingUndo(sketchId: string, actor: Author): void {
+    const sketch = this.board.sketches.find((candidate) => candidate.id === sketchId);
+    const entry = this.undoStack.at(-1);
+
+    if (actor === 'owner' && sketch && entry) extendUndoStep(entry.sketches, sketch);
   }
 
   private commit(transaction: Transaction, summaries: string[]): void {
@@ -232,6 +307,8 @@ export class BoardStore {
     for (const summary of transaction.requests) board.history.push({ revision: board.revision, actor: transaction.actor, summary, kind: 'request' });
     board.history = board.history.slice(-historyLimit);
     board.removals = board.removals.slice(-removalLimit);
+
+    this.sketchSources.remember(board.sketches, board.revision);
     this.board = board;
     this.save();
 
@@ -248,6 +325,12 @@ export class BoardStore {
 function applyAction(transaction: Transaction, action: Action): void {
   const board = transaction.board;
   const summaries = transaction.summaries;
+
+  if (isSketchAction(action)) {
+    applyAndRecordSketchAction(transaction, action);
+
+    return;
+  }
 
   switch (action.type) {
     case 'setTopic': {
@@ -511,6 +594,23 @@ function applyAction(transaction: Transaction, action: Action): void {
   }
 }
 
+function applyAndRecordSketchAction(transaction: Transaction, action: SketchAction): void {
+  try {
+    const event = applySketchAction(transaction, action);
+
+    if (!event) return;
+    const summary = SketchWordingUtil.eventSentence(event);
+    const isRequest = event.kind === 'modellingRequested' || event.kind === 'changeAsked';
+    const target = isRequest ? transaction.requests : transaction.summaries;
+
+    if (!target.includes(summary)) target.push(summary);
+  } catch (error) {
+    if (error instanceof SketchRefusedError) throw new BoardActionError(SketchWordingUtil.refusalSentence(error.refusal));
+
+    throw error;
+  }
+}
+
 function requireRoomInPossibilities(board: Board): void {
   const count = board.ideas.filter((idea) => idea.place === 'arrived').length;
 
@@ -556,7 +656,13 @@ function entityList(board: Board, kind: EntityKind): Entity[] {
 
   if (kind === 'link') return board.links;
 
+  if (kind === 'sketch') return board.sketches;
+
   return board.clusters;
+}
+
+function touchedIds(transaction: Transaction, kind: EntityKind): string[] {
+  return [...transaction.beforeImages.keys()].map(splitEntityKey).flatMap(([touchedKind, id]) => (touchedKind === kind ? [id] : []));
 }
 
 function splitEntityKey(key: EntityKey): [EntityKind, string] {

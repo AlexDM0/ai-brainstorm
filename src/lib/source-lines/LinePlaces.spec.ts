@@ -1,0 +1,46 @@
+import { describe, expect, test } from 'bun:test';
+import { placeBelow, placeOfAddedLine, placeOfRemovedLine } from './LinePlaces.ts';
+import { SourceLineUtil } from './utils/SourceLineUtil.ts';
+
+/** Choosing between several places that could be it, and refusing all of them. */
+
+const TWINS = SourceLineUtil.toSourceLines(['a', '}', 'a', '}']);
+
+describe('placeOfAddedLine', () => {
+  test('prefers the first of equal places below the change before it', () => {
+    const line = { text: '}', before: ['w', 'x', 'y', 'a'] };
+    const lines = SourceLineUtil.toSourceLines(['w', 'x', 'y', 'a', '}', 'w', 'x', 'y', 'a', '}']);
+
+    expect(placeOfAddedLine(lines, line, -1)).toBe(4);
+    expect(placeOfAddedLine(lines, line, 4)).toBe(9);
+  });
+
+  test('knows the first line of a model anywhere, when it is there once', () => {
+    const line = { text: 'interface Lesson {', before: ['p', 'q', 'r', 's'] };
+
+    expect(placeOfAddedLine(SourceLineUtil.toSourceLines(['x', line.text]), line, -1)).toBe(1);
+    expect(placeOfAddedLine(SourceLineUtil.toSourceLines([line.text, line.text]), line, -1)).toBeNull();
+  });
+});
+
+describe('placeOfRemovedLine', () => {
+  test('gives the index right below the context', () => {
+    expect(placeOfRemovedLine(TWINS, { text: 'x', before: ['a'] }, -1)).toBe(1);
+  });
+
+  test('never puts a model inside another one', () => {
+    const lines = SourceLineUtil.toSourceLines(['interface A {', '', '  b: string', '}']);
+
+    expect(placeOfRemovedLine(lines, { text: 'interface B {', before: ['x', 'y', '  b: string', ''] }, -1)).toBeNull();
+  });
+});
+
+describe('placeBelow', () => {
+  test('passes lines typed into the same block', () => {
+    expect(placeBelow(SourceLineUtil.toSourceLines(['  a: {', '    b: string', '  }', '}']), -1, '}')).toBe(3);
+  });
+
+  test('stops where the block ends', () => {
+    expect(placeBelow(SourceLineUtil.toSourceLines(['}', '', 'interface B {', '  id: string']), -1, '  id: string')).toBeNull();
+  });
+});

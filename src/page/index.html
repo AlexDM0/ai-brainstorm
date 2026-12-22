@@ -12,6 +12,7 @@
     />
     <link rel="stylesheet" href="./tokens.css" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./model/model.css" />
     <script type="module" src="./main.ts"></script>
   </head>
   <body>
@@ -20,6 +21,7 @@
       <span class="connection" id="connection" hidden>Reconnecting…</span>
       <nav class="phase-control" aria-label="Phase">
         <button type="button" class="phase" data-phase="explore"><kbd>1</kbd>Explore</button>
+        <button type="button" class="phase" data-phase="model" hidden><kbd></kbd>Model</button>
         <button type="button" class="phase" data-phase="decide"><kbd>2</kbd>Decide</button>
         <button type="button" class="phase" data-phase="plan"><kbd>3</kbd>Plan</button>
       </nav>
@@ -27,6 +29,7 @@
       <button type="button" class="help-button" id="help-button" aria-label="Keys">?</button>
     </header>
     <main class="layout">
+      <section class="model-view" id="model-view" aria-label="Model" hidden></section>
       <section class="decide-view" id="decide-view" aria-label="Decide" hidden></section>
       <section class="plan-view" id="plan-view" aria-label="Plan" hidden></section>
       <section class="graph-card" id="graph-card" aria-label="Ideas">

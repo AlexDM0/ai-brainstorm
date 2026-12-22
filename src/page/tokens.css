@@ -115,6 +115,11 @@
   --ink-4:         rgba(24, 24, 24, 0.68);
   --accent-ink-on: #ffffff;
 
+  /* Code in the Model step: each kind of token, and the ground of a line that is still from User or Claude. */
+  --code-keyword: #7a35a8; --code-primitive: #0b6573; --code-literal: #1b6e3a; --code-name: #181818; --code-key: #3a3a3a;
+  --code-sketch: #565656; --code-punctuation: #6b6b6b; --code-comment: #6b6b6b; --code-open-ground: #e4e4e4;
+  --code-owner-ink: #153f73; --code-owner-tint: #eef6ff; --code-claude-ink: #6e3900; --code-claude-tint: #fff4e8;
+
   --done-fill: #e3f5e9; --done-ink: #156b37; --done-edge: #86cf9f;
 
   --info-fill: #e0f2f5; --info-ink: #0e6672;
@@ -200,6 +205,10 @@
 
 :root[data-theme="dark"] {
   --ink-4: rgba(237, 237, 237, 0.68);
+
+  --code-keyword: #d0aaf2; --code-primitive: #8fe0e8; --code-literal: #93dcae; --code-name: #ffffff; --code-key: #dcdcdc;
+  --code-sketch: #b9b9b9; --code-punctuation: #a8a8a8; --code-comment: #a8a8a8; --code-open-ground: #565656;
+  --code-owner-ink: #b9daff; --code-owner-tint: #2c3b4c; --code-claude-ink: #ffcf9c; --code-claude-tint: #463827;
 
   --done-fill: #38463e; --done-ink: #bce7ca; --done-edge: #5ea479;
 

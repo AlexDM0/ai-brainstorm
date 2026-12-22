@@ -62,19 +62,52 @@ The whole board: `curl -s localhost:4400/api/board`.
 | `removeIdea` | `idea` | Deletes an idea and its links outright; for mistakes only |
 | `setTopic` | `topic` | |
 
+### Modelling the data
+
+An optional step between Explore and Decide; its tab shows once it has started. A brainstorm holds any number of
+sketches, each with a name and a source of any number of models in TypeScript-flavoured pseudocode. Sketches are named
+by id or exact name.
+
+| Action | Fields | Effect |
+| --- | --- | --- |
+| `startModelling` | | Opens the step, with an empty "Sketch 1" when there is none. From the owner it is a request; not undoable |
+| `addSketch` | `name`, `source` | Both optional |
+| `renameSketch` | `sketch`, `name` | Rewrites the references to it in other sketches; a name whose code name is taken keeps the old code name |
+| `duplicateSketch` | `sketch` | Copies the source, not the changes |
+| `removeSketch` | `sketch` | |
+| `editSketch` | `sketch`, `source`, `basedOn`, `editId` | Replaces the source; consecutive edits by one side in one sketch are one history entry and one undo step |
+| `sayAboutSketch` | `sketch`, `said`, `about` (the selected model, or `null`) | The owner's words, as a waiting change `M1`, `M2`, … (a request) |
+| `proposeSketchChange` | `sketch`, `source`, `basedOn`, `result`, `change` | Claude's whole new source and one line on what it did; `change` names the waiting change it answers |
+| `keepSketchChange`, `undoSketchChange` | `change` | The owner's verdict on a proposed change; undoing takes out only its own lines |
+
+`basedOn` is the sketch's `revision` when its source was read. Anything that touches the sketch raises that revision:
+an edit, something said about it, a verdict, an undo, or the rename of a sketch it refers to. A `proposeSketchChange` on
+an older source is merged with what changed since, and its references follow the sketches renamed since. When both sides
+changed the same lines, when the proposal uses a code name that changed hands since it was read, and for an `editSketch`
+with an older `basedOn`, the answer is 400 and nothing changes: read the sketch again, put the change on top of the new
+source, and send it with the new revision. `GET /api/changes` and `GET /api/board` both carry the sketches with their
+revision.
+
+An `editSketch` may carry an `editId`, unique per edit. A sketch lists the last twenty it took in as `acceptedEditIds`,
+also those that changed nothing. A request with an id that is listed already is answered as a success and nothing in it is
+applied, the other actions included, so a sender that lost the answer can send the same request again.
+
+In a source, `?` in place of a type marks an open point, and `LearningLoop.Lesson` refers to the model `Lesson` in the
+sketch "Learning loop", whose code name is `LearningLoop`.
+
 ### Deciding and planning
 
 Decisions are named `D1`, `D2`, … in the order raised and never reused; the working assumptions are one group, `A`.
 
 | Action | Fields | Effect |
 | --- | --- | --- |
-| `setPhase` | `phase` (`explore`, `decide`, `plan`) | Switches the page; the owner's tabs do the same |
+| `setPhase` | `phase` (`explore`, `model`, `decide`, `plan`) | Switches the page; the owner's tabs do the same. `model` only once the step has started |
 | `proposeDecisions` | `decisions`: a list of decision contents | Claude's list; deciding starts at once with the first point in focus |
 | `addDecision` | decision content | A new point, with the next number |
 | `updateDecision` | `decision`, any decision content, `state` | Fills in or changes a point |
 | `dropDecision`, `parkDecision` | `decision` | |
 | `removeDecision` | `decision` | Takes a point off the list entirely, for one that should never have been a decision |
-| `requestDecisionList` | | The owner pressed "Draft the decisions"; the page waits until Claude sends `proposeDecisions` |
+| `requestDecisionList` | `openPoints` | The owner pressed "Draft the decisions"; the page waits until Claude sends `proposeDecisions`. Open points of the sketches come along as `Learning loop · Lesson.keepFor` |
 | `startDeciding` | | The owner accepts the list; proposed points become open |
 | `focusDecision` | `decision` | The point in focus on the page |
 | `answerDecision` | `decision`, `option` and/or `text` | The owner's answer: an option key, or anything typed in Other |
@@ -102,7 +135,9 @@ Decision content: `title`, `kind` (`redLine`, `contested`, `assumptions`, `raise
 | `attachResearch` | `research`, `ideas`, `decisions` | Links research to balloons or decisions |
 | `startReview`, `completeReview` | `target` (`plan` or a research id), `verdict`, `notes` | A separate agent's check; the page shows only that it ran |
 
-`POST /api/undo` undoes the owner's last change; the page uses it for `Z`.
+`POST /api/undo` undoes the owner's last change; the page uses it for `Z`. In a sketch it takes out only what that
+change did: what came after it, such as a change Claude proposed, stays. `undone` in the answer is `false` when all of it
+had changed since, so that nothing was taken back; `keptIn` names the sketches where part of it stayed. Undoing a rename restores only the references the rename changed.
 
 ## On the page
 
@@ -114,12 +149,14 @@ the pointer finds one. Balloons can be dragged.
 
 Drag the background or scroll to pan; pinch, or scroll with Ctrl or Cmd held, to zoom; `W` fits everything back in
 view. The holding lists sit folded in the top-right corner; click them or press `Q` to open them. The legend in the
-bottom-left corner folds away. `1` `2` `3` switch to Explore, Decide and Plan; in Decide, `Tab` types in Other.
+bottom-left corner folds away. `1` `2` `3` switch to Explore, Decide and Plan, or
+`1` `2` `3` `4` to Explore, Model, Decide and Plan once the Model step has started; in Decide, `Tab` types in Other.
 
 ## Watching for the owner's changes
 
 The board's history marks each entry as a `change` (an edit) or a `request` (the owner pressing a button that asks
-Claude to act; today only "Draft the decisions"). `brainstorm watch [port]` polls the board every two seconds
+Claude to act: modelling the data, something said about a sketch, "Draft the decisions", an answer to a decision, Go to
+Plan, a comment on the plan, or research). `brainstorm watch [port]` polls the board every two seconds
 and prints one line per request, and nothing for edits. Run under Claude Code's `Monitor` tool, it wakes Claude only
 when asked.
 
@@ -127,8 +164,9 @@ when asked.
 
 ```bash
 bun run typecheck
+bun run lint
+bun test
 ```
-
 
 ## Not in this prototype
 

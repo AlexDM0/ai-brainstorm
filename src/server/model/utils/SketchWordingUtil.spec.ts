@@ -1,0 +1,18 @@
+import { expect, test } from 'bun:test';
+import { SketchWordingUtil } from './SketchWordingUtil.ts';
+
+/** The two sentences that carry a contract: the watcher line Claude acts on, and the refusal that tells how to recover. */
+
+test('a request about a sketch fits on one line and names the change, the sketch and the model', () => {
+  const sentence = SketchWordingUtil.eventSentence({
+    kind: 'changeAsked', change: 'M3', sketchId: 'learning-loop', name: 'Learning loop', about: 'Lesson', said: 'A lesson\nhas a body',
+  });
+
+  expect(sentence).toBe('said M3 about the sketch "Learning loop" (sketch id learning-loop), with the model Lesson selected: "A lesson has a body"');
+});
+
+test('a stale revision is answered with the current one and the way out', () => {
+  const sentence = SketchWordingUtil.refusalSentence({ reason: 'revisionStale', name: 'Learning loop', basedOn: 4, revision: 6 });
+
+  expect(sentence).toBe('The sketch "Learning loop" is at revision 6, newer than basedOn 4: read it again and send the change on top of that');
+});
