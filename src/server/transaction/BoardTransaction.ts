@@ -3,7 +3,7 @@ import type { BeforeImages, Entity, EntityKey, EntityKind } from './@types/Entit
 import { BoardActionError } from './BoardActionError.ts';
 import { followIdeaMerges } from './FollowIdeaMerges.ts';
 import { onOneLine } from './OnOneLine.ts';
-import { EntityUtil }from './utils/EntityUtil.ts';
+import { EntityUtil } from './utils/EntityUtil.ts';
 import { LabelUtil } from './utils/LabelUtil.ts';
 
 const HISTORY_ENTRIES_KEPT = 300;
