@@ -181,11 +181,12 @@ describe('a closing edit', () => {
     expect(sketch().source).toBe(`${SOURCE}\ntype User4 = 1\ntype Claude3 = 1`);
   });
 
-  test('is refused when Claude added a field to the model that User deleted', () => {
+  test('keeps the model whole that User deleted when Claude added a field to it', () => {
     const proposed = SOURCE.replace('  text: string', '  text: string\n  due: Date');
     propose(proposed);
 
-    expect(() => scratch.owner(edit('interface Lesson {\n  title: string\n}', 'closing', []))).toThrow('read it again');
+    scratch.owner(edit('interface Lesson {\n  title: string\n}', 'closing', []));
+
     expect(sketch().source).toBe(proposed);
   });
 

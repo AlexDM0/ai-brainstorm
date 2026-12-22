@@ -117,8 +117,8 @@ edits sent before this one whose outcome is unknown: those on the same `basedOn`
 that the sketch did not list yet at that revision. The list may be empty. An older `basedOn` is
 then no reason to refuse: the edit is merged with what changed since the listed edit that landed, or since `basedOn` when
 none did, and its references follow the sketches renamed since. It is refused, as a proposal is, when both sides changed the same lines, and when the server restarted since.
-Lines that were only added between lines that this edit deletes are no reason to refuse it: they stay, unless they belong
-to a model that it deletes.
+Lines that were only added between lines that this edit deletes are no reason to refuse it: they stay, and
+so does the whole model when they were added to one that it deletes.
 
 `replaces` lists the same `editId`s for an edit that waits for its answer. It gives no merge: an older `basedOn` is still
 refused. Once an edit landed, each edit that its `follows` or `replaces` names is refused when it arrives later, because
