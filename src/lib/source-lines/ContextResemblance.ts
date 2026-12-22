@@ -1,5 +1,6 @@
 import type { ChangedLine } from './@types/SourceLineTypes.ts';
 import { declaredName } from './DeclaredName.ts';
+import { modelAround, modelBlocks } from './ModelBlocks.ts';
 import { NestingUtil } from './utils/NestingUtil.ts';
 
 export interface ContextResemblance {
@@ -38,19 +39,35 @@ export function contextResemblanceOf(line: ChangedLine, unchangedAbove: string[]
   let anchored = false;
   let exact = true;
   let missesDeclaration = false;
+  let ownDeclarationIsPassed = false;
+  let ownModelIsFound = false;
+  const isInModel = modelAround(modelBlocks(line.before), line.before.length) !== null;
 
-  for (const contextLine of context.reverse()) {
+  const nearestFirst = context.reverse();
+
+  for (const [index, contextLine] of nearestFirst.entries()) {
     const weight = weightOf(contextLine);
-    const found: number | null = anchored ? offsetNearby(lineAbove, offset, contextLine) : offsetInSameBlock(lineAbove, contextLine, missed);
+    const isDeclaration = nameIn(contextLine) !== null;
+    const isOwnDeclaration = isInModel && isDeclaration && !ownDeclarationIsPassed;
+    const nearby: number | null = anchored ? offsetNearby(lineAbove, offset, contextLine) : offsetInSameBlock(lineAbove, contextLine, missed);
+    const found: number | null = nearby ?? (anchored && isOwnDeclaration ? offsetOfDeclaration(lineAbove, offset, contextLine) : null);
 
     total += weight;
+    ownDeclarationIsPassed ||= isDeclaration;
 
     if (found === null) {
+      const beyond = nearestFirst.slice(index + 1);
+      const isBelowSameLine = beyond.length === 0 || beyond[0] === lineAbove(offset + 1);
+      // changedLines reaches into the model above when another model starts with the same fields: then only the name tells.
+      const hasLookAlike = beyond.some((lineBeyond) => nameIn(lineBeyond) !== null);
+      const isRenamed = exact && sharedLines >= REQUIRED_LINES_IN_RENAMED_MODEL && nameIn(lineAbove(offset)) !== null && isBelowSameLine && !hasLookAlike;
+
+      if (isOwnDeclaration && !isRenamed) return null;
       exact = false;
 
       if (contextLine === START_OF_SOURCE) continue;
       missed.push(contextLine);
-      missesDeclaration ||= declaredName(contextLine) !== null;
+      missesDeclaration ||= isDeclaration;
       continue;
     }
 
@@ -61,15 +78,31 @@ export function contextResemblanceOf(line: ChangedLine, unchangedAbove: string[]
     score += weight - Math.min(Math.abs(found - offset - missed.length) * PENALTY_PER_LINE, MAXIMUM_PENALTY);
 
     if (weight === LINE_WEIGHT) sharedLines += 1;
+    ownModelIsFound ||= isOwnDeclaration;
     offset = found + 1;
     missed = [];
     anchored = true;
   }
 
   // Taking a line out of the wrong model costs more than leaving it, so a model with another name needs more proof.
-  if (isAdded && missesDeclaration && sharedLines < REQUIRED_LINES_IN_RENAMED_MODEL) return null;
+  if (isAdded && !isInModel && missesDeclaration && sharedLines < REQUIRED_LINES_IN_RENAMED_MODEL) return null;
 
-  return anchored && score > total * SHARE_TO_EXCEED ? { score, exact } : null;
+  return anchored && (ownModelIsFound || score > total * SHARE_TO_EXCEED) ? { score, exact } : null;
+}
+
+function nameIn(line: ContextLine | undefined): string | null {
+  return line === undefined || line === START_OF_SOURCE ? null : declaredName(line);
+}
+
+/** The start of the model that the spot is in, however much was typed above the spot, when it still has the name. */
+function offsetOfDeclaration(lineAbove: LineAbove, from: number, declaration: ContextLine): number | null {
+  for (let offset = from; lineAbove(offset) !== undefined; offset++) {
+    const name = nameIn(lineAbove(offset));
+
+    if (name !== null) return name === nameIn(declaration) ? offset : null;
+  }
+
+  return null;
 }
 
 function offsetNearby(lineAbove: LineAbove, from: number, contextLine: ContextLine): number | null {

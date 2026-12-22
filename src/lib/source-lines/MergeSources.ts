@@ -1,14 +1,18 @@
+import { alignedSections } from './AlignedSections.ts';
 import { commonLines } from './CommonLines.ts';
 import { declaredName } from './DeclaredName.ts';
 
 /** Replaces the lines from `start` up to `end`: an insertion when those are the same, a deletion when `lines` is empty. */
 interface LineEdit {
-  start: number;
-  end:   number;
-  lines: string[];
+  start:         number;
+  end:           number;
+  lines:         string[];
+  isWithinModel: boolean;
 }
 
-const FIELD = /^\s*(?:readonly\s+)?(?<name>[^\s:?]+)\??\s*:/;
+type LineReplacement = Omit<LineEdit, 'isWithinModel'>;
+
+const FIELD =/^\s*(?:readonly\s+)?(?<name>[^\s:?]+)\??\s*:/;
 
 /** Three-way by line: both sets of edits to `base`, and `mine` where both changed the same line. Theirs is applied edit by whole edit or not at all. */
 export function mergeSources(base: string, mine: string, theirs: string): string {
@@ -26,8 +30,8 @@ export function mergeSources(base: string, mine: string, theirs: string): string
   const merged: string[] = [];
   let position = 0;
 
-  // The sort is stable: at one spot an insertion comes before a replacement, and mine before theirs.
-  for (const { start, end, lines } of [...myEdits, ...theirEdits].sort((a, b) => a.start - b.start || a.end - b.end)) {
+  // The sort is stable: at one spot an insertion comes before a replacement, the end of an unclosed model before what follows it, and mine before theirs.
+  for (const { start, end, lines } of [...myEdits, ...theirEdits].sort((a, b) => a.start - b.start || a.end - b.end || Number(b.isWithinModel) - Number(a.isWithinModel))) {
     merged.push(...baseLines.slice(position, start), ...lines);
     position = end;
   }
@@ -36,14 +40,17 @@ export function mergeSources(base: string, mine: string, theirs: string): string
 }
 
 function editsBetween(base: string[], other: string[]): LineEdit[] {
-  return stretchesBetween(base, other).flatMap(({ start, end, lines }) => editsWithin(start, base.slice(start, end), lines));
+  return alignedSections(base, other).flatMap(({ beforeStart, beforeEnd, afterStart, afterEnd, isModel }) =>
+    stretchesBetween(base.slice(beforeStart, beforeEnd), other.slice(afterStart, afterEnd))
+      .flatMap(({ start, end, lines }) => editsWithin(beforeStart + start, base.slice(beforeStart + start, beforeStart + end), lines))
+      .map((edit) => ({ ...edit, isWithinModel: isModel })));
 }
 
 /** Tells an edited line from added and deleted ones: it has the same subject, or as many lines went as came. */
-function editsWithin(start: number, removed: string[], added: string[]): LineEdit[] {
+function editsWithin(start: number, removed: string[], added: string[]): LineReplacement[] {
   const removedSubjects = removed.map(subjectOf);
   const addedSubjects = added.map(subjectOf);
-  const edits: LineEdit[] = [];
+  const edits: LineReplacement[] = [];
   let removedStart = 0;
   let addedStart = 0;
 
@@ -66,8 +73,8 @@ function editsWithin(start: number, removed: string[], added: string[]): LineEdi
 }
 
 /** The stretches of `base` between the common lines, with what `other` has there. */
-function stretchesBetween(base: string[], other: string[]): LineEdit[] {
-  const stretches: LineEdit[] = [];
+function stretchesBetween(base: string[], other: string[]): LineReplacement[] {
+  const stretches: LineReplacement[] = [];
   let start = 0;
   let otherStart = 0;
 
@@ -80,12 +87,11 @@ function stretchesBetween(base: string[], other: string[]): LineEdit[] {
   return stretches;
 }
 
-/** What a line is about, whatever it says of it: the model it starts or the field it describes. */
+/** What a line is about, whatever it says of it: the start of the model, whose name can change, or the field it describes. */
 function subjectOf(line: string): string {
-  const model = declaredName(line);
   const field = FIELD.exec(line)?.groups?.name;
 
-  if (model !== null) return `model ${model}`;
+  if (declaredName(line) !== null) return 'model';
 
   return field === undefined ? line : `field ${field}`;
 }
@@ -94,7 +100,7 @@ function subjectOf(line: string): string {
 function splitByLine(edit: LineEdit): LineEdit[] {
   if (edit.end - edit.start <= 1) return [edit];
 
-  return Array.from({ length: edit.end - edit.start }, (_, index) => ({ start: edit.start + index, end: edit.start + index + 1, lines: index ? [] : edit.lines }));
+  return Array.from({ length: edit.end - edit.start }, (_, index) => ({ ...edit, start: edit.start + index, end: edit.start + index + 1, lines: index ? [] : edit.lines }));
 }
 
 /** An insertion overlaps only an edit of the lines on both sides of it. */

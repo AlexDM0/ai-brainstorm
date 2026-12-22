@@ -100,7 +100,8 @@ by id or exact name.
 
 `basedOn` is the sketch's `revision` when its source was read. Anything that touches the sketch raises that revision:
 an edit, something said about it, a verdict, an undo, or the rename of a sketch it refers to. A `proposeSketchChange` on
-an older source is merged with what changed since, and its references follow the sketches renamed since. When both sides
+an older source is merged with what changed since, model by model, and its references follow the sketches renamed since.
+A model is known by its name; one with a new name is the old one only when it kept most of its fields, two at least. When both sides
 changed the same lines, when the proposal uses a code name that changed hands since it was read, and for an `editSketch`
 with an older `basedOn`, the answer is 400 and nothing changes: read the sketch again, put the change on top of the new
 source, and send it with the new revision. `GET /api/changes` and `GET /api/board` both carry the sketches with their

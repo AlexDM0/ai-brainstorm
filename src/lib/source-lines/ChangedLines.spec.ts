@@ -36,6 +36,22 @@ describe('changedLines', () => {
     });
   });
 
+  test('names no line of a model that stayed as it was, also when an added one looks the same', () => {
+    const before = 'interface Run {\n  id: string\n}\n\ninterface Stage {\n  id: string\n}';
+    const { added, removed } = changedLines(before, `${before.replace('id', 'key')}\n\ninterface Note {\n  id: string\n}`);
+
+    expect(removed).toEqual([{ text: '  id: string', before: ['interface Run {'] }]);
+    expect(added.map(({ text }) => text)).toEqual(['  key: string', '', 'interface Note {', '  id: string', '}']);
+    expect(added[1]?.before).toContain('interface Stage {');
+  });
+
+  test('reaches up to the start of the model', () => {
+    const before = 'interface Run {\n  a: string\n  b: string\n  c: string\n  d: string\n  e: string\n}';
+    const { added } = changedLines(before, before.replace('\n}', '\n  f: string\n}'));
+
+    expect(added[0]?.before[0]).toBe('interface Run {');
+  });
+
   test('finds no change between equal sources', () => {
     expect(changedLines('a\nb', 'a\nb')).toEqual({ added: [], removed: [] });
   });

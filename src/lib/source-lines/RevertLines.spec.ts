@@ -73,6 +73,25 @@ describe('revertLines', () => {
     expect(revertAfterEdit(before, after, sourceOf(STAGE_WITH_MINUTES, LESSON))).toBe(sourceOf(STAGE, LESSON));
   });
 
+  test('puts no field of a deleted model in one with the same first fields', () => {
+    const note = 'interface Note {\n  id: string\n  model: string\n  text: string\n}';
+
+    expect(revertAfterEdit(sourceOf(note, STAGE_WITH_MINUTES), sourceOf(note, STAGE), note)).toBe(note);
+    expect(revertAfterEdit(sourceOf(RUN, STAGE_WITH_MINUTES, note), sourceOf(RUN, STAGE, note), sourceOf(RUN, note))).toBe(sourceOf(RUN, note));
+  });
+
+  test('puts a field back in its own model when little else in it is as it was', () => {
+    const edited = 'interface Stage {\n  key: string\n  name: string\n}';
+
+    expect(revertAfterEdit(sourceOf(RUN, STAGE_WITH_MINUTES), sourceOf(RUN, STAGE), sourceOf(RUN, edited))).toBe(sourceOf(RUN, edited.replace('\n}', '\n  minutes: number\n}')));
+  });
+
+  test('puts a removed model back whole above a look-alike whose first line changed too', () => {
+    const [before, after] = [sourceOf(STAGE, STAGE.replace('Stage', 'Step')), `export ${STAGE.replace('Stage', 'Step')}`];
+
+    expect(revertAfterEdit(before, after, after.replace('\n}', '\n  user: string\n}'))).toBe(before.replace(/\}$/, '  user: string\n}'));
+  });
+
   test('leaves the same field in another model alone when the added one is deleted', () => {
     const { added, removed } = changedLines(sourceOf(LESSON, STAGE), sourceOf(LESSON, STAGE_WITH_MINUTES));
     const edited = sourceOf(LESSON.replace('  text: string', '  text: string\n  minutes: number'), STAGE);

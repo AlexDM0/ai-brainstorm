@@ -112,6 +112,58 @@ describe('mergeSources', () => {
     expect(mergeSources('{\n  one\n  two\n}', '{\n  new\n}', '{\n  one\n  mid\n  two\n}')).toBe('{\n  new\n  mid\n}');
   });
 
+  test('keeps a field in its own model when the other side adds a model that looks the same', () => {
+    const base = 'interface Run {\n  id: string\n}\n\ninterface Stage {\n  id: string\n}';
+    const withUser = base.replace(/\}$/, '  user: string\n}');
+    const withNote = `${base.replace('id', 'key')}\n\ninterface Note {\n  id: string\n}`;
+    const merged = 'interface Run {\n  key: string\n}\n\ninterface Stage {\n  id: string\n  user: string\n}\n\ninterface Note {\n  id: string\n}';
+
+    expect(mergeSources(base, withUser, withNote)).toBe(merged);
+    expect(mergeSources(base, withNote, withUser)).toBe(merged);
+  });
+
+  test('keeps a changed model when they replace it by another one, and adds theirs', () => {
+    const base = 'interface Run {\n  id: string\n}';
+    const mine = 'interface Run {\n  id: string\n  user: string\n}';
+    const theirs = 'interface Note {\n  id: string\n}';
+    const merged = mergeSources(base, mine, theirs);
+
+    expect(merged).toContain(mine);
+    expect(merged).toContain(theirs);
+  });
+
+  test('adds a field to a model that the other side renamed', () => {
+    const renamed = BASE.replace('interface Run', 'interface Attempt');
+    const withOwner = BASE.replace('  project: string', '  project: string\n  owner: Person');
+    const merged = renamed.replace('  project: string', '  project: string\n  owner: Person');
+
+    expect(mergeSources(BASE, renamed, withOwner)).toBe(merged);
+    expect(mergeSources(BASE, withOwner, renamed)).toBe(merged);
+  });
+
+  test('keeps a field typed at the end of an unclosed model above the model added below it', () => {
+    const base = 'interface Run {\n  id: string';
+
+    expect(mergeSources(base, `${base}\ninterface Note {\n}`, `${base}\n  user: string`)).toBe(`${base}\n  user: string\ninterface Note {\n}`);
+  });
+
+  test('loses and doubles no line of two sides that only add, whatever models they leave half typed', () => {
+    const random = createSeededRandom(20261228);
+    const typed = ['interface A {', 'interface B {', '  id: string', '}', '', 'type C = string'];
+    const oneTyped = () => typed[random(typed.length)] ?? '';
+
+    for (let round = 0; round < RANDOM_ROUNDS; round++) {
+      const base = ['interface A {', ...Array.from({ length: random(10) }, oneTyped)];
+      const mine = withInsertions(random, base, (index) => [`  mine${index}: string`, oneTyped()]);
+      const theirs = withInsertions(random, base, (index) => [`  theirs${index}: string`, oneTyped()]);
+      const merged = mergeSources(base.join('\n'), mine.join('\n'), theirs.join('\n')).split('\n');
+
+      expect({ base, mine, theirs, merged, kept: commonLines(mine, merged).length }).toEqual({ base, mine, theirs, merged, kept: mine.length });
+      expect({ base, mine, theirs, merged, kept: commonLines(theirs, merged).length }).toEqual({ base, mine, theirs, merged, kept: theirs.length });
+      expect(merged.length).toBeLessThanOrEqual(mine.length + theirs.length - base.length);
+    }
+  });
+
   test('never loses a line that mine added, nor one that theirs only added, with lines unique per side', () => {
     const random = createSeededRandom(20261223);
 

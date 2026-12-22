@@ -1,7 +1,4 @@
-/**
- * The longest common subsequence, as pairs of indexes. A line that is only in `before` never has its own text as the next
- * common line: revertLines counts on that to see that a line is back already.
- */
+/** The longest common subsequence, as pairs of indexes. It knows no models: unchangedLines and mergeSources first cut their sources into parts. */
 export function commonLines<Line>(before: readonly Line[], after: readonly Line[]): [beforeIndex: number, afterIndex: number][] {
   const width = after.length + 1;
   const lengths = new Uint32Array((before.length + 1) * width);

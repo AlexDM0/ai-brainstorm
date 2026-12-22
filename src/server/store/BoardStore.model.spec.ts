@@ -441,6 +441,21 @@ describe('a proposal on a source User has typed in since', () => {
     expect(sketch().source).toBe(SOURCE.replace('text: string', 'text: string\n  due: Date'));
   });
 
+  test.each(['User', 'Claude'])('keeps each field in its own model when %s adds a model that looks the same', (addsNote) => {
+    const base = 'interface Run {\n  id: string\n}\n\ninterface Stage {\n  id: string\n}';
+    const withUser = base.replace(/\}$/, '  user: string\n}');
+    const withNote = `${base.replace('id', 'key')}\n\ninterface Note {\n  id: string\n}`;
+    type(base);
+    const readRevision = sketch().revision;
+    type(addsNote === 'User' ? withNote : withUser);
+    proposeOn(readRevision, addsNote === 'User' ? withUser : withNote);
+
+    expect(sketch().source).toBe('interface Run {\n  key: string\n}\n\ninterface Stage {\n  id: string\n  user: string\n}\n\ninterface Note {\n  id: string\n}');
+
+    store.apply([{ type: 'undoSketchChange', change: 'M1' }], 'owner');
+    expect(sketch().source).toBe(addsNote === 'User' ? withNote : withUser);
+  });
+
   test('is refused when both changed the same line, and nothing changes', () => {
     const readRevision = sketch().revision;
     const typed = SOURCE.replace('title: string', 'title: number');

@@ -26,6 +26,18 @@ describe('contextResemblanceOf', () => {
     expect(contextResemblanceOf(LINE, ['', 'interface Lesson {', '  id: string'], true)).toBeNull();
   });
 
+  test('knows the model by its name past many lines typed at its start', () => {
+    const typed = Array.from({ length: 6 }, (_, index) => `  field${index}: string`);
+
+    expect(contextResemblanceOf(LINE, ['interface Stage {', ...typed, '  model: string'], false)).not.toBeNull();
+    expect(contextResemblanceOf(LINE, ['interface Other {', ...typed, '  model: string'], false)).toBeNull();
+  });
+
+  test('takes a model with another name for the same one only when it starts with the same fields', () => {
+    expect(contextResemblanceOf(LINE, ['}', '', 'interface Step {', '  id: string', '  model: string'], false)).not.toBeNull();
+    expect(contextResemblanceOf(LINE, ['}', '', 'interface Step {', '  key: string', '  id: string', '  model: string'], false)).toBeNull();
+  });
+
   test('knows a line without context by the start of the source', () => {
     expect(contextResemblanceOf({ text: 'a', before: [] }, [], true)?.exact).toBe(true);
     expect(contextResemblanceOf({ text: 'a', before: [] }, ['interface Other {'], true)).toBeNull();

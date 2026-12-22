@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { commonLines } from './CommonLines.ts';
 
-/** Which lines count as unchanged; the pairing of repeated lines matters, since revertLines depends on it. */
+/** Which lines count as unchanged; the pairing of repeated lines matters. */
 
 describe('commonLines', () => {
   test('pairs the longest run of equal lines', () => {

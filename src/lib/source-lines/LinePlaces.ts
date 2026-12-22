@@ -1,6 +1,7 @@
 import type { ChangedLine, SourceLine } from './@types/SourceLineTypes.ts';
 import { contextResemblanceOf } from './ContextResemblance.ts';
 import { declaredName } from './DeclaredName.ts';
+import { modelAround, modelBlocks } from './ModelBlocks.ts';
 import { NestingUtil } from './utils/NestingUtil.ts';
 
 /** Where an added line is now. `after` is the place of the change before it: on a tie the first place below that wins. */
@@ -43,8 +44,19 @@ function placesOfText(lines: SourceLine[], text: string): number[] {
   return lines.flatMap((line, place) => (line.text === text && !line.changed ? [place] : []));
 }
 
+/** Leaves only the places in the model that the line belongs to. Without a model of that name, it was renamed or deleted, and each place counts. */
+function placesInOwnModel(lines: SourceLine[], line: ChangedLine, candidates: number[]): number[] {
+  const ownName = modelAround(modelBlocks(line.before), line.before.length)?.name;
+  const models = modelBlocks(lines.map(({ text }) => text));
+
+  if (ownName === undefined || declaredName(line.text) !== null || models.every(({ name }) => name !== ownName)) return candidates;
+
+  return candidates.filter((place) => modelAround(models, place)?.name === ownName);
+}
+
 function bestPlace(lines: SourceLine[], line: ChangedLine, after: number, candidates: number[], isAdded: boolean): number | null {
   const mustBeOutsideModels = !isAdded && declaredName(line.text) !== null;
+  const inOwnModel = new Set(placesInOwnModel(lines, line, candidates));
   let best: number | null = null;
   let bestScore = 0;
 
@@ -54,7 +66,7 @@ function bestPlace(lines: SourceLine[], line: ChangedLine, after: number, candid
 
     if (resemblance?.exact) return place;
 
-    if (!resemblance || resemblance.score <= bestScore) continue;
+    if (!resemblance || resemblance.score <= bestScore || !inOwnModel.has(place)) continue;
 
     if (mustBeOutsideModels && above.reduce((net, { text }) => net + NestingUtil.nestingOf(text).net, 0) !== 0) continue;
     best = place;
