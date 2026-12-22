@@ -35,6 +35,16 @@ describe('placeOfRemovedLine', () => {
   });
 });
 
+describe('a line of a model that is still there', () => {
+  const line = { text: '  user: string', before: ['interface Run {', '  id: string', '}', '', 'interface Stage {', '  id: string', '  key: string'] };
+
+  test('goes into that model, not into one that resembles its surroundings more', () => {
+    const lines = SourceLineUtil.toSourceLines(['interface Run {', '  id: string', '}', '', 'interface Note {', '  id: string', '  key: string', '}', '', 'interface Stage {', '}']);
+
+    expect(placeOfRemovedLine(lines, line, -1)).toBe(10);
+  });
+});
+
 describe('placeBelow', () => {
   test('passes lines typed into the same block', () => {
     expect(placeBelow(SourceLineUtil.toSourceLines(['  a: {', '    b: string', '  }', '}']), -1, '}')).toBe(3);
