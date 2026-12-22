@@ -32,6 +32,7 @@ function startRound(): void {
   scratch.claude(...LABELS.slice(1, 5).map((label, index): Action => ({ type: 'link', from: label, to: pickFrom(() => index, LABELS) })));
   scratch.claude({ type: 'cluster', label: 'Group', ideas: LABELS.slice(0, 3) });
   scratch.claude({ type: 'addDecision', title: 'Storage' }, { type: 'addDecision', title: 'Format', dependsOn: ['D1'] });
+  scratch.claude({ type: 'addDecision', title: 'Assumed', kind: 'assumptions', assumptions: [{ text: 'One file' }, { text: 'One reader' }] });
 }
 
 type Random = (limit: number) => number;
@@ -80,6 +81,13 @@ function randomAction(random: Random, labels: string[], otherLabels = labels): A
     () => ({ type: 'decide', decision, outcome: 'Done' }),
     () => ({ type: 'reopenDecision', decision }),
     () => ({ type: 'removeDecision', decision }),
+    () => ({ type: 'confirmCurrent', decisions: [decision] }),
+    () => ({ type: 'dropDecision', decision: pickFrom(random, [decision, 'A']) }),
+    () => ({ type: 'parkDecision', decision: pickFrom(random, [decision, 'A']) }),
+    () => ({ type: 'reopenDecision', decision: 'A' }),
+    () => ({ type: 'confirmAssumptions', indices: pickFrom(random, [[0], [1], [0, 1]]) }),
+    () => ({ type: 'pullOutAssumption', index: random(2) }),
+    () => ({ type: 'updateDecision', decision: 'A', assumptions: [{ text: `Assumed ${random(1000)}` }, { text: 'One reader' }] }),
   ];
 
   return pickFrom(random, otherLabels === LABELS ? [...actionsOnIdeas, ...actionsOnDecisions] : actionsOnIdeas)();
@@ -114,6 +122,8 @@ function problemsOn(board: Board): string[] {
     ...twiceIn(board.ideas.map(({ id }) => id)).map((id) => `two ideas have the id ${id}`),
     ...(board.ideas.filter((idea) => idea.place === 'arrived').length > possibilitiesLimit ? ['the possibilities row is too long'] : []),
     ...(board.focusDecisionId === null || board.decisions.some(({ id }) => id === board.focusDecisionId) ? [] : ['the point in focus is missing']),
+    ...board.decisions.flatMap(({ id, state, assumptions }) => (state === 'decided' && assumptions.some(({ confirmed, pulledOut }) => !confirmed && !pulledOut) ? [`${id} is decided with an open assumption`] : [])),
+    ...board.decisions.flatMap(({ id, state, awaitingRecheck }) => (['parked', 'dropped'].includes(state) && awaitingRecheck ? [`${id} is ${state} and marked for a check`] : [])),
     ...board.ideas.flatMap(({ id }) => (removedIds.has(`idea ${id}`) ? [`idea ${id} is listed as removed`] : [])),
   ];
 }

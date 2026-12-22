@@ -4,8 +4,11 @@ import { EntityUtil } from '../transaction/utils/EntityUtil.ts';
 import type { ImagesByEntity, UndoPart } from './@types/UndoTypes.ts';
 import { EntityFieldUtil } from './utils/EntityFieldUtil.ts';
 
+/** What the state of a point says something about. */
+const FIELDS_OF_THE_STATE = ['state', 'answer', 'outcome', 'waitingOn', 'assumptions'];
+
 /** Fields that state one fact together: when one of them changed since, the others stay with it. */
-const FIELDS_THAT_BELONG_TOGETHER = [['label', 'previousLabel'], ['state', 'answer', 'outcome', 'waitingOn']];
+const FIELDS_THAT_BELONG_TOGETHER = [['label', 'previousLabel'], FIELDS_OF_THE_STATE];
 
 /** Claude ranks the whole possibilities row at once, which says nothing about one idea in it. */
 const FIELDS_OF_THE_ROW = ['rank'];
@@ -43,7 +46,29 @@ export function progressOf(part: UndoPart, board: Board, removedSince: ReadonlyS
 
   if (fields.every((field) => EntityFieldUtil.isSameValue(current, before, field))) return 'finished';
 
-  return fields.every((field) => EntityFieldUtil.isSameValue(current, after, field) || EntityFieldUtil.isSameValue(current, before, field)) ? 'open' : 'changedSince';
+  const isAsBeforeOrAfter = (field: string) => EntityFieldUtil.isSameValue(current, after, field) || EntityFieldUtil.isSameValue(current, before, field);
+
+  if (!fields.every(isAsBeforeOrAfter)) return 'changedSince';
+
+  // The fields of the state that the action left alone count too: the state from before says nothing about a later value.
+  if (restoresState(part) && !(FIELDS_OF_THE_STATE.every(isAsBeforeOrAfter) && (isAsBeforeOrAfter('awaitingRecheck') || !isMarkedForCheck(current)))) return 'changedSince';
+
+  if (marksForCheckAgain(part) && !FIELDS_OF_THE_STATE.every((field) => EntityFieldUtil.isSameValue(current, after, field))) return 'changedSince';
+
+  return 'open';
+}
+
+export function restoresState({ kind, fields }: UndoPart): boolean {
+  return kind === 'decision' && fields.some((field) => FIELDS_OF_THE_STATE.includes(field));
+}
+
+/** The mark is a part of its own, because Claude clears it without a word on the state. */
+export function marksForCheckAgain({ fields, before }: UndoPart): boolean {
+  return fields.includes('awaitingRecheck') && before !== null && isMarkedForCheck(before);
+}
+
+export function isMarkedForCheck(entity: Entity): boolean {
+  return 'awaitingRecheck' in entity && Boolean(entity.awaitingRecheck);
 }
 
 function isUntouched(current: Entity, after: Entity): boolean {

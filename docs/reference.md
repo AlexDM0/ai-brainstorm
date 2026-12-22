@@ -185,7 +185,9 @@ attributes, `data-` attributes, frames, `<img>` and animation.
 revision; the Undo button of a message sends it. An action that only opens a tab or puts a point in focus cannot be undone.
 
 An undo takes back only what that change did and what still is as it left it: what came after it, such as a text or a
-change from Claude, stays. An answer stays together with the state and the outcome of its point. The board stays
+change from Claude, stays. The state of a point goes back only when its answer, its outcome, what it waits on, its
+assumptions and its mark for a check are all as the change left them; that Claude only cleared the mark holds nothing
+back. A mark comes back only on a point whose state did not change since. The board stays
 consistent, so a link does not come back without both its ideas or beside a newer one, nor an idea whose name is taken,
 that Claude merged or removed since, or that finds the possibilities row full. An idea that Claude linked, a cluster that
 Claude used, and an idea or a point that a later point or research names, are not taken off. An order of the possibilities

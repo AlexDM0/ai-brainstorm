@@ -1,6 +1,7 @@
 import { type Board, type Link, possibilitiesLimit } from '../../shared/board.ts';
 import { LabelUtil } from '../transaction/utils/LabelUtil.ts';
 import type { StayReason, StayingPart, UndoPart } from './@types/UndoTypes.ts';
+import { isMarkedForCheck, marksForCheckAgain, restoresState } from './UndoParts.ts';
 import { EntityFieldUtil } from './utils/EntityFieldUtil.ts';
 
 /** `board` is the board as the open parts would make it. */
@@ -19,6 +20,7 @@ const RULES: Rule[] = [
   partsOfAnIdeaThatStaysAway,
   linksOfAnIdeaThatStays,
   partsOfAnAnswerThatStays,
+  statesThatTakeNoCheck,
   ranksOfARowThatIsRankedSince,
   linksWithoutAnIdea,
   linksOfAPairThatIsLinked,
@@ -58,17 +60,28 @@ function linksOfAnIdeaThatStays({ open, staying }: Attempt): StayingPart[] {
 
 /** An answer clears the reply before it and marks what depends on it; a reopened point does the same. */
 function partsOfAnAnswerThatStays({ open, staying }: Attempt): StayingPart[] {
-  const stayingIds = staying.flatMap(({ part }) => (part.kind === 'decision' && part.fields.includes('state') ? [part.id] : []));
+  const stayingIds = staying.flatMap(({ part }) => (restoresState(part) ? [part.id] : []));
 
-  return blocked(open.filter(({ id, fields, after }) => {
+  return blocked(open.filter((part) => {
+    const { id, fields, after } = part;
+
     if (!after || !('dependsOn' in after)) return false;
 
     if (fields.includes('claudeReply')) return stayingIds.includes(id);
 
-    if (fields.includes('awaitingRecheck')) return stayingIds.includes(after.awaitingRecheck ?? '');
+    if (fields.includes('awaitingRecheck')) return stayingIds.includes(after.awaitingRecheck ?? '') || (marksForCheckAgain(part) && stayingIds.includes(id));
 
     return fields.includes('state') && after.state === 'toCheck' && stayingIds.some((stayingId) => after.dependsOn.includes(stayingId));
   }), null);
+}
+
+/** Claude checks no point that is parked or dropped, so a mark there would never go. */
+function statesThatTakeNoCheck({ board, open }: Attempt): StayingPart[] {
+  return blocked(open.filter((part) => {
+    const decision = restoresState(part) ? board.decisions.find(({ id }) => id === part.id) : undefined;
+
+    return decision !== undefined && ['parked', 'dropped'].includes(decision.state) && isMarkedForCheck(decision);
+  }), 'changedSince');
 }
 
 /** An order is one fact about the whole row: a part of the earlier one would mix two orders. */
